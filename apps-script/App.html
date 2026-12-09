@@ -59,9 +59,22 @@
     $('janelaTitulo').textContent = titulo; $('janelaCorpo').innerHTML = html; $('fundo').hidden = false;
   }
   function fecharJanela() { $('fundo').hidden = true; $('janelaCorpo').innerHTML = ''; }
-  $('janelaFechar').onclick = fecharJanela;
-  $('fundo').addEventListener('click', function (e) { if (e.target === $('fundo')) fecharJanela(); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') fecharJanela(); });
+  /** Algum botão da janela está desativado = uma operação (salvar, enviar, anexar) ainda está rodando. */
+  function janelaOcupada() { return !!$('janelaCorpo').querySelector('button:disabled'); }
+  /** Clique fora ou Esc: não fecha. Avisa e balança a janela. */
+  function tentarSair() {
+    if ($('fundo').hidden) return;
+    aviso(janelaOcupada() ? 'Aguarde: a operação ainda está em andamento.'
+      : 'Termine a operação antes de sair: clique em Salvar, ou em Cancelar / × para fechar sem salvar.', true);
+    const j = document.querySelector('.janela');
+    j.classList.remove('balanca'); void j.offsetWidth; j.classList.add('balanca');
+  }
+  $('janelaFechar').onclick = function () {
+    if (janelaOcupada()) { aviso('Aguarde: a operação ainda está em andamento.', true); return; }
+    fecharJanela();
+  };
+  $('fundo').addEventListener('click', function (e) { if (e.target === $('fundo')) tentarSair(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); tentarSair(); } });
 
   /* ---------- início ---------- */
   function iniciar() {

@@ -78,6 +78,8 @@
 
   .fundo { position: fixed; inset: 0; background: rgba(15, 25, 45, .45); display: flex; align-items: flex-start; justify-content: center; padding: 40px 12px; overflow-y: auto; z-index: 10; }
   .janela { background: #fff; border-radius: 12px; width: 100%; max-width: 680px; padding: 18px 20px 20px; }
+  .janela.balanca { animation: balanca .35s ease; }
+  @keyframes balanca { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-8px); } 40% { transform: translateX(8px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(5px); } }
   .janela-topo { display: flex; justify-content: space-between; align-items: center; }
   .janela h2 { margin: 0; font-size: 17px; color: var(--navy); }
   .fechar { border: 0; background: none; font-size: 26px; cursor: pointer; color: var(--suave); }
