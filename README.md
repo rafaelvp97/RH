@@ -11,6 +11,7 @@ Cada commit na branch `main` que mexe na pasta `apps-script/` publica o código 
 | `apps-script/Automacao.js` | Alertas, e-mails, prazos de pessoal, formulários, relatórios, histórico e teste de saúde |
 | `apps-script/WebApp.js` | Lado do servidor do app web: quem entra, o que cada perfil vê e pode alterar, painel e calendário |
 | `apps-script/Recursos.js` | Pedidos ao RH, comentários (linha do tempo) e anexos |
+| `apps-script/Gestao.js` | Contratos, certidões, acessos, gráficos e férias do RH, exportação em PDF |
 | `apps-script/Index.html`, `Estilo.html`, `App.html` | Telas do app web |
 | `apps-script/appsscript.json` | Configuração do projeto (fuso, quem acessa o app) |
 | `.github/workflows/publicar.yml` | Publicação automática a cada commit |
@@ -25,7 +26,7 @@ O perfil vem da coluna **Perfil no app** da aba **Equipe** (pelo e-mail de quem 
 |---|---|
 | Colaborador | Qualquer pessoa ativa da aba Pessoas, pelo e-mail: Meus pedidos ao RH (faz pedidos, acompanha, comenta e anexa) |
 | Equipe | Minhas demandas: muda status e observações das próprias demandas e registra demandas novas |
-| Coordenador | Painel com o que precisa dele; pode mudar prazo, responsável e prioridade de qualquer demanda. O e-mail do coordenador em Configurações já vira Coordenador |
+| Coordenador | Painel com gráficos, contratos e certidões, Acessos (inclui pessoas e define perfis); pode mudar prazo, responsável e prioridade de qualquer demanda. O e-mail do coordenador em Configurações já vira Coordenador |
 | RH | Colaboradores, afastamentos e prazos de pessoal |
 | Manutenção | Tudo, e pode "ver como" outro perfil para testar. O e-mail de manutenção em Configurações já vira Manutenção |
 

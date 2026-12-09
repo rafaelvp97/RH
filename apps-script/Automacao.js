@@ -1,5 +1,5 @@
 /**
- * CONTROLE DE PRAZOS - AUTOMAÇÃO COMPLETA (versão 13: app web com links, pedidos, comentários e anexos)
+ * CONTROLE DE PRAZOS - AUTOMAÇÃO COMPLETA (versão 14: contratos, certidões, férias, acessos e exportação)
  *
  * O que este script faz sozinho:
  *  1. ENTRADA: a cada hora lê os e-mails marcados com o marcador "Prazos" no Gmail
@@ -118,6 +118,7 @@ function rotinaDiaria() {
   if (cfg.importarEmails) executar_('Importar e-mails', importarEmails);
   executar_('Gerar prazos de pessoal', gerarPrazosPessoal);
   executar_('Gerar tarefas recorrentes', gerarTarefasRecorrentes);
+  executar_('Gerar prazos de contratos e certidões', gerarPrazosContratosCertidoes);
   executar_('Verificar prazos e enviar alertas', verificarPrazos);
   if (cfg.resumoDiario) executar_('Resumo do coordenador', enviarResumoCoordenador);
   executar_('Lembrete de feriados', verificarCalendarioFeriados);
@@ -244,6 +245,7 @@ function gerarPrazosPessoal() {
     abaAf.getRange(2, 1, abaAf.getLastRow() - 1, 8).getValues().forEach(function (a) {
       const mat = String(a[0]).trim();
       if (!mat || !pessoas[mat] || !(a[4] instanceof Date) || a[5] instanceof Date) return;
+      if (String(a[2]).trim() === 'Férias') return; // volta de férias não precisa de prazo
       const base = { mat: mat, nome: pessoas[mat].nome, lotacao: pessoas[mat].lotacao, origem: 'Afastamentos' };
       eventos.push(evento_(base, 'AF|' + mat + '|' + chaveData_(a[4]), a[4],
         'Retorno de ' + String(a[2] || 'afastamento').toLowerCase() + ' de ' + base.nome + ': preparar a volta e registrar o retorno efetivo',

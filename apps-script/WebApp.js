@@ -19,7 +19,7 @@ const PERFIS_APP = ['Equipe', 'RH', 'Coordenador', 'Manutenção'];
 const STATUS_APP = ['Pendente', 'Em andamento', 'Concluído', 'Cancelado'];
 const PRIORIDADES_APP = ['Alta', 'Média', 'Baixa'];
 const VINCULOS_APP = ['CLT', 'Estagiário', 'Aprendiz', 'Temporário', 'PJ / Prestador', 'Terceirizado'];
-const TIPOS_AFAST_APP = ['Atestado médico (até 15 dias)', 'Afastamento pelo INSS', 'Acidente de trabalho',
+const TIPOS_AFAST_APP = ['Férias', 'Atestado médico (até 15 dias)', 'Afastamento pelo INSS', 'Acidente de trabalho',
   'Licença-maternidade', 'Licença-paternidade', 'Licença não remunerada', 'Outro'];
 
 /* ================= ENTRADA ================= */
@@ -139,8 +139,10 @@ function appContexto(simular) {
   if (u.equipe) abas.push('minhas');
   if (pode_(u, 'painel')) abas.push('painel');
   if (u.equipe || pode_(u, 'painel') || pode_(u, 'rh')) abas.push('calendario');
+  if (podeVerContratos_(u)) abas.push('contratos');
   if (pode_(u, 'rh')) abas.push('rh');
   if (emailValido_(u.emailPedidos) && (u.pessoa || u.perfil === 'Colaborador' || u.equipe)) abas.push('pedidos');
+  if (pode_(u, 'painel')) abas.push('acessos');
   const ehManut = u.perfilReal === 'Manutenção';
   return {
     usuario: u,
@@ -479,7 +481,7 @@ const COLS_PESSOAS_APP = ['matricula', 'nome', 'cargo', 'setor', 'vinculo', 'ges
   'nascimento', 'fimContrato', 'feriasGozadas', 'proximoExame', 'desligamento', 'obs'];
 const DATAS_PESSOAS_APP = ['admissao', 'nascimento', 'fimContrato', 'proximoExame', 'desligamento'];
 
-function appRH(simular) {
+function appRH(simular, ano) {
   const u = usuarioApp_(simular);
   exigir_(u, 'rh');
   const aba = planilha_().getSheetByName('Pessoas');
@@ -507,7 +509,8 @@ function appRH(simular) {
   return {
     pessoas: pessoas,
     prazos: prazos,
-    kpis: { ativos: pessoas.length - contar('Desligado'), afastados: contar('Afastado'),
+    graficos: graficosRH_(ano),
+    kpis: { ativos: pessoas.length - contar('Desligado'), afastados: contar('Afastado'), ferias: contar('De férias'),
             experiencia: contar('Em experiência'), prazosAbertos: prazos.length,
             prazosAtrasados: prazos.filter(function (it) { return it.situacao === 'Atrasado'; }).length }
   };
