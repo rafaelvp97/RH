@@ -155,7 +155,8 @@ function appSalvarContrato(simular, linha, dados) {
   if (!numero) throw new Error('Informe o número do contrato.');
   const gestor = String(d.gestor || '').trim();
   if (gestor && lerEquipeApp_().map(function (p) { return p.nome; }).indexOf(gestor) === -1) throw new Error('O gestor precisa estar na aba Equipe.');
-  const valor = String(d.valor === undefined ? '' : d.valor).replace(/\./g, '').replace(',', '.').trim();
+  // Aceita "R$ 1.234,56", "1234,56" ou "1234.56"
+  const valor = String(d.valor === undefined ? '' : d.valor).replace(/[^\d,]/g, '').replace(',', '.');
   if (valor !== '' && isNaN(Number(valor))) throw new Error('Valor inválido.');
   const ant = String(d.antecedencia || '').trim();
   if (ant !== '' && !(Number(ant) >= 1 && Number(ant) <= 365)) throw new Error('Antecedência: use de 1 a 365 dias.');

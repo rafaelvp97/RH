@@ -863,6 +863,22 @@
     });
   }
 
+  /* ---------- máscara de reais: R$ 1.234.567,89 ---------- */
+  function formatarReais(n) {
+    if (n === '' || n === null || isNaN(n)) return '';
+    return 'R$ ' + Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  /** Enquanto digita: só números, os dois últimos viram centavos (ex.: 12345 → R$ 123,45). */
+  function mascaraReais(campo) {
+    campo.setAttribute('inputmode', 'numeric');
+    campo.setAttribute('placeholder', 'R$ 0,00');
+    campo.addEventListener('input', function () {
+      const digitos = campo.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '').slice(0, 15);
+      campo.value = digitos ? formatarReais(Number(digitos) / 100) : '';
+      campo.setSelectionRange(campo.value.length, campo.value.length);
+    });
+  }
+
   function campoTxt(id, rotulo, valor, tipo, dica, inteira) {
     return '<div' + (inteira ? ' class="inteira"' : '') + '><label>' + rotulo + '</label><input id="' + id + '" type="' + (tipo || 'text') + '" value="' + esc(valor || '') + '">' +
       (dica ? '<div class="dica">' + esc(dica) + '</div>' : '') + '</div>';
@@ -907,7 +923,7 @@
       campoTxt('ctNum', 'Número do contrato *', v.numero) + campoTxt('ctCli', 'Cliente / órgão', v.cliente) +
       '<div class="inteira"><label>Objeto</label><textarea id="ctObj" style="min-height:60px">' + esc(v.objeto || '') + '</textarea></div>' +
       campoTxt('ctIni', 'Início da vigência', v.inicio, 'date') + campoTxt('ctFim', 'Fim da vigência *', v.fim, 'date') +
-      campoTxt('ctVal', 'Valor (R$)', v.valor === '' || v.valor === undefined ? '' : String(v.valor).replace('.', ','), 'text', 'Ex.: 120000,00') +
+      campoTxt('ctVal', 'Valor (R$)', v.valor === '' || v.valor === undefined ? '' : formatarReais(Number(v.valor)), 'text', 'Digite só os números: os centavos e os pontos entram sozinhos.') +
       '<div><label>Gestor do contrato</label><select id="ctGest">' + opcoes(l.responsaveis, v.gestor, 'Responsável padrão') + '</select></div>' +
       '<div><label>Pode prorrogar?</label><select id="ctPror">' + opcoes(['Sim', 'Não'], v.prorrogavel, '-') + '</select></div>' +
       campoTxt('ctAnt', 'Avisar com antecedência (dias)', v.antecedencia, 'number', 'Vazio = 90 dias.') +
@@ -916,6 +932,7 @@
       '<div class="inteira"><label>Observações</label><textarea id="ctObs">' + esc(v.obs || '') + '</textarea></div></div>' +
       '<div class="acoes"><button class="btn claro" id="ctCanc">Cancelar</button><button class="btn" id="ctSalvar">Salvar</button></div>';
     abrirJanela(c ? 'Contrato ' + v.numero : 'Novo contrato', h);
+    mascaraReais($('ctVal'));
     $('ctCanc').onclick = fecharJanela;
     $('ctSalvar').onclick = function () {
       const d = { numero: $('ctNum').value, cliente: $('ctCli').value, objeto: $('ctObj').value, inicio: $('ctIni').value, fim: $('ctFim').value,
