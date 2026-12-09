@@ -77,7 +77,7 @@
   .dica { font-size: 12px; color: var(--suave); margin-top: 4px; }
 
   .fundo { position: fixed; inset: 0; background: rgba(15, 25, 45, .45); display: flex; align-items: flex-start; justify-content: center; padding: 40px 12px; overflow-y: auto; z-index: 10; }
-  .janela { background: #fff; border-radius: 12px; width: 100%; max-width: 620px; padding: 18px 20px 20px; }
+  .janela { background: #fff; border-radius: 12px; width: 100%; max-width: 680px; padding: 18px 20px 20px; }
   .janela-topo { display: flex; justify-content: space-between; align-items: center; }
   .janela h2 { margin: 0; font-size: 17px; color: var(--navy); }
   .fechar { border: 0; background: none; font-size: 26px; cursor: pointer; color: var(--suave); }
@@ -91,7 +91,40 @@
   .legenda { font-size: 12px; color: var(--suave); display: flex; gap: 14px; margin-top: 6px; }
   .legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
 
+
+  .graficos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grafico { background: #fff; border: 1px solid var(--linha); border-radius: var(--raio); padding: 12px 14px; }
+  .grafico h4 { margin: 0 0 8px; font-size: 13px; color: var(--texto); }
+  .grafico .area { position: relative; height: 240px; }
+
+  .nav-cal { display: flex; gap: 8px; align-items: center; }
+  .nav-cal b { min-width: 150px; text-align: center; color: var(--navy); }
+  .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 8px; }
+  .cal-cab { font-size: 12px; color: var(--suave); text-align: center; padding: 4px 0; font-weight: bold; }
+  .cal-dia { background: #fff; border: 1px solid var(--linha); border-radius: 8px; min-height: 96px; padding: 4px; overflow: hidden; }
+  .cal-dia.fora { background: transparent; border-color: transparent; }
+  .cal-dia.hoje { border: 2px solid var(--navy); }
+  .cal-n { font-size: 12px; color: var(--suave); margin-bottom: 3px; }
+  .chip { font-size: 11px; padding: 3px 5px; border-radius: 4px; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+          border-left: 3px solid var(--cinza); background: #eceff3; }
+  .chip.Atrasado { border-left-color: var(--vermelho); background: #fde3e3; }
+  .chip.Vence { border-left-color: var(--amarelo); background: #fff1cc; }
+  .chip.No { border-left-color: var(--verde); background: #dcf5df; }
+  .chip.Encerrado { color: #777; text-decoration: line-through; }
+  .chip.mais { background: none; border: 0; color: var(--azul); font-weight: bold; }
+
+  .tempo { margin-top: 12px; display: grid; gap: 8px; }
+  .evento { border-left: 3px solid var(--linha); padding: 4px 0 4px 10px; font-size: 13px; }
+  .evento.Comentário { border-left-color: var(--azul); }
+  .evento.Anexo { border-left-color: var(--laranja, #f47230); }
+  .ev-topo { margin-bottom: 2px; }
+  .ev-texto { color: var(--texto); line-height: 1.45; margin-bottom: 4px; }
+
   @media (max-width: 640px) {
+    .graficos { grid-template-columns: 1fr; }
+    .cal-dia { min-height: 54px; }
+    .chip { font-size: 0; padding: 0; height: 6px; margin-bottom: 2px; }
+    .chip.mais { font-size: 10px; height: auto; }
     main { padding: 12px; }
     .grade { grid-template-columns: 1fr; }
     .cartao { grid-template-columns: 1fr; }

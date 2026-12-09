@@ -1,5 +1,5 @@
 /**
- * CONTROLE DE PRAZOS - AUTOMAÇÃO COMPLETA (versão 12: app web + GitHub)
+ * CONTROLE DE PRAZOS - AUTOMAÇÃO COMPLETA (versão 13: app web com links, pedidos, comentários e anexos)
  *
  * O que este script faz sozinho:
  *  1. ENTRADA: a cada hora lê os e-mails marcados com o marcador "Prazos" no Gmail
@@ -294,7 +294,7 @@ function gerarPrazosPessoal() {
 
     if (resp) avisarNovaDemanda_(resp, {
       tipo: TIPO_PESSOAL, processo: 'Matrícula ' + ev.mat + ' - ' + ev.nome,
-      assunto: ev.tarefa, prazo: formatar_(ev.data), link: planilha_().getUrl()
+      assunto: ev.tarefa, prazo: formatar_(ev.data), ref: ev.ref
     });
     criados++;
   });
@@ -448,10 +448,11 @@ function processarPedidos() {
         '<p>Recebemos seu pedido e ele já está com a equipe do RH.</p><table>' +
         linhaTabela_('Pedido', tipoNome) + linhaTabela_('Descrição', descricao) +
         linhaTabela_('Prazo de resposta', formatar_(prazo)) + '</table>' +
-        '<p>Você vai receber outro e-mail quando o pedido for concluído.</p></div>'
+        '<p>Você vai receber outro e-mail quando o pedido for concluído.</p>' +
+        botaoApp_(ref, 'Acompanhar o pedido no app') + '</div>'
     });
     if (resp) avisarNovaDemanda_(resp, { tipo: TIPO_PESSOAL, processo: 'Pedido de ' + nome,
-      assunto: tipoNome + ': ' + descricao, prazo: formatar_(prazo), link: planilha_().getUrl() });
+      assunto: tipoNome + ': ' + descricao, prazo: formatar_(prazo), ref: ref });
     criados++;
   });
   return criados;
@@ -474,7 +475,8 @@ function avisarPedidosConcluidos() {
       htmlBody: '<div style="font-family:Arial;font-size:14px"><p>Olá.</p>' +
         '<p>O pedido abaixo foi concluído pelo RH:</p><p><b>' + l[COL.TAREFA - 1] + '</b></p>' +
         (l[COL.OBS - 1] ? '<p>Observações: ' + l[COL.OBS - 1] + '</p>' : '') +
-        '<p>Se precisar de algo mais, faça um novo pedido pelo formulário.</p></div>'
+        botaoApp_(ref, 'Ver o pedido no app') +
+        '<p>Se precisar de algo mais, faça um novo pedido' + (urlApp_() ? ' pelo app.' : ' pelo formulário.') + '</p></div>'
     });
     const marca = 'Solicitante avisado em ' + formatar_(new Date());
     aba.getRange(i + 2, COL.REGISTRO).setValue(registro ? registro + ' | ' + marca : marca);
@@ -585,7 +587,7 @@ function processarRegistrosEquipe() {
     existentes[ref] = true;
 
     if (resp) avisarNovaDemanda_(resp, { tipo: tipo, processo: 'Pedido de ' + quem,
-      assunto: oque, prazo: temPrazo ? formatar_(prazo) : 'a definir', link: planilha_().getUrl() });
+      assunto: oque, prazo: temPrazo ? formatar_(prazo) : 'a definir', ref: ref });
     criados++;
   });
   return criados;
@@ -690,7 +692,7 @@ function gerarTarefasRecorrentes() {
       abaPrazos.getRange(linha, COL.REFERENCIA).setValue(ref);
       existentes[ref] = true;
       if (resp) avisarNovaDemanda_(resp, { tipo: t[1] || 'Demanda interna', processo: 'Tarefa recorrente',
-        assunto: tarefa + ' - ' + periodo, prazo: formatar_(data), link: planilha_().getUrl() });
+        assunto: tarefa + ' - ' + periodo, prazo: formatar_(data), ref: ref });
       criadas++;
     }
   });
@@ -1232,10 +1234,12 @@ function importarEmails() {
         .setLinkUrl(conversa.getPermalink())
         .build()
     );
+    const refEmail = 'EM|' + Utilities.getUuid();
+    aba.getRange(linha, COL.REFERENCIA).setValue(refEmail);
 
     if (responsavel) avisarNovaDemanda_(responsavel, {
       tipo: regra ? regra.tipo : 'Demanda interna', processo: extrairProcesso_(texto),
-      assunto: assunto, prazo: prazo ? formatar_(prazo) : 'a definir', link: conversa.getPermalink()
+      assunto: assunto, prazo: prazo ? formatar_(prazo) : 'a definir', link: conversa.getPermalink(), ref: refEmail
     });
 
     conversa.addLabel(marcador);
@@ -1282,7 +1286,9 @@ function avisarNovaDemanda_(responsavel, d) {
       '<p>Olá, ' + responsavel + '.</p><p>Uma nova demanda foi atribuída a você:</p>' +
       '<table>' + linhaTabela_('Tipo', d.tipo) + linhaTabela_('Processo', d.processo) +
       linhaTabela_('Assunto', d.assunto) + linhaTabela_('Prazo', d.prazo) + '</table>' +
-      '<p><a href="' + d.link + '">Abrir o e-mail original</a></p>' + linkPlanilha_() + '</div>'
+      botaoApp_(d.ref, 'Abrir a demanda no app') +
+      (d.link && /mail\.google/.test(d.link) ? '<p><a href="' + d.link + '">Abrir o e-mail original</a></p>' : '') +
+      (urlApp_() ? '' : linkPlanilha_()) + '</div>'
   });
 }
 
@@ -1306,6 +1312,7 @@ function verificarPrazos() {
   linhas.forEach(function (l, i) {
     const prazo = l[COL.PRAZO - 1];
     if (!(prazo instanceof Date) || encerrado_(l[COL.STATUS - 1])) return;
+    garantirReferencia_(aba, i + 2, l);
 
     const dias = diasAte_(prazo);
     const chave = 'p/ prazo ' + formatar_(prazo);
@@ -1364,6 +1371,7 @@ function enviarResumoCoordenador() {
     const registro = String(l[COL.REGISTRO - 1] || '');
     const prazo = l[COL.PRAZO - 1];
     const dias = prazo instanceof Date ? diasAte_(prazo) : null;
+    if (registro.indexOf('Escalar p/ prazo') > -1 || registro.indexOf('Novo: aguardando resumo') > -1) garantirReferencia_(aba, i + 2, l);
     const item = montarItem_(l, dias);
     item.linha = i + 2;
     let novoRegistro = registro;
@@ -1390,7 +1398,7 @@ function enviarResumoCoordenador() {
   if (semResponsavel.length) html += secao_('Demandas novas sem responsável (defina quem faz)', '#B7791F', semResponsavel, false);
   if (novos.length) html += secao_('Demandas novas já distribuídas (confira o prazo)', '#1F3864', novos, false);
 
-  html += linkPlanilha_() + '</div>';
+  html += (urlApp_() ? '<p><a href="' + urlApp_() + '">Abrir o painel no app</a></p>' : '') + linkPlanilha_() + '</div>';
 
   const total = escalados.length + semResponsavel.length + novos.length;
   MailApp.sendEmail({
@@ -1408,7 +1416,8 @@ function secao_(titulo, cor, itens, mostrarDias) {
   itens.forEach(function (it) {
     h += '<tr style="border-bottom:1px solid #ddd"><td>' + it.prazo + '</td>' +
       (mostrarDias ? '<td>' + textoDias_(it.dias) + '</td>' : '') +
-      '<td>' + it.processo + '</td><td>' + it.tarefa + '</td><td>' + it.responsavel + '</td></tr>';
+      '<td>' + it.processo + '</td><td>' + (linkDemandaApp_(it.ref) ? '<a href="' + linkDemandaApp_(it.ref) + '">' + it.tarefa + '</a>' : it.tarefa) +
+      '</td><td>' + it.responsavel + '</td></tr>';
   });
   return h + '</table>';
 }
@@ -1416,7 +1425,7 @@ function secao_(titulo, cor, itens, mostrarDias) {
 /* ================= LEITURA DAS ABAS ================= */
 
 function lerConfig_() {
-  const v = planilha_().getSheetByName(ABA_CONFIG).getRange('B2:B20').getValues()
+  const v = planilha_().getSheetByName(ABA_CONFIG).getRange('B2:B21').getValues()
     .map(function (r) { return r[0]; });
   const sim = function (x) { return /^s/i.test(String(x).trim()); };
   const num = function (x, padrao) { return (x === '' || isNaN(Number(x))) ? padrao : Number(x); };
@@ -1441,7 +1450,8 @@ function lerConfig_() {
     pastaCopias: String(v[15] || 'Backups - Controle de Prazos').trim(),
     relatorioMensal: v[16] === '' ? true : sim(v[16]),
     emailsRelatorio: String(v[17] || '').split(/[,;\s]+/).filter(emailValido_),
-    emailManutencao: String(v[18] || '').trim()
+    emailManutencao: String(v[18] || '').trim(),
+    urlApp: String(v[19] || '').trim()
   };
 }
 
@@ -1500,7 +1510,7 @@ function montarItem_(l, dias) {
     email: String(l[COL.EMAIL - 1] || '').trim(),
     prazo: prazo instanceof Date ? formatar_(prazo) : 'a definir',
     status: l[COL.STATUS - 1] || 'Pendente', prioridade: l[COL.PRIORIDADE - 1] || '-',
-    obs: l[COL.OBS - 1] || '', dias: dias
+    obs: l[COL.OBS - 1] || '', dias: dias, ref: String(l[COL.REFERENCIA - 1] || '')
   };
 }
 
@@ -1530,12 +1540,57 @@ function corpoAlerta_(it, tipo) {
     linhaTabela_('Cliente / Setor', it.orgao) + linhaTabela_('O que precisa ser feito', it.tarefa) +
     linhaTabela_('Prazo', it.prazo) + linhaTabela_('Prioridade', it.prioridade) +
     linhaTabela_('Status atual', it.status) + (it.obs ? linhaTabela_('Observações', it.obs) : '') +
-    '</table><p>Quando concluir, altere o Status para <b>Concluído</b> na planilha para parar os avisos.</p>' +
-    linkPlanilha_() + '</div>';
+    '</table>' + botaoApp_(it.ref, 'Abrir a demanda no app') +
+    '<p>Quando concluir, marque como <b>Concluído</b>' + (urlApp_() ? ' no app' : ' na planilha') + ' para parar os avisos.</p>' +
+    (urlApp_() ? '' : linkPlanilha_()) + '</div>';
 }
 
 function linhaTabela_(rotulo, valor) {
   return '<tr><td style="color:#555;padding:4px 12px 4px 0"><b>' + rotulo + '</b></td><td>' + valor + '</td></tr>';
+}
+
+/* ---------- links para o app web ---------- */
+
+/** Link do app: o da aba Configurações (linha 21) ou, se vazio, o da implantação atual. */
+function urlApp_() {
+  if (urlApp_.cache !== undefined) return urlApp_.cache;
+  let url = '';
+  try { url = lerConfig_().urlApp; } catch (e) { url = ''; }
+  if (!/^https:\/\/script\.google\.com\/.*\/exec$/.test(url)) {
+    try { url = ScriptApp.getService().getUrl() || ''; } catch (e) { url = ''; }
+    if (!/\/exec$/.test(url)) url = '';
+  }
+  urlApp_.cache = url;
+  return url;
+}
+
+/** Código curto e estável de uma demanda (vem da coluna Referência, sem expor e-mails no link). */
+function idPublico_(ref) {
+  if (!ref) return '';
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, String(ref), Utilities.Charset.UTF_8);
+  return bytes.slice(0, 6).map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('');
+}
+
+function linkDemandaApp_(ref) {
+  const url = urlApp_();
+  return url && ref ? url + '?d=' + idPublico_(ref) : '';
+}
+
+function botaoApp_(ref, texto) {
+  const link = linkDemandaApp_(ref) || urlApp_();
+  if (!link) return '';
+  return '<p><a href="' + link + '" style="display:inline-block;background:#1F3864;color:#fff;padding:10px 18px;' +
+    'border-radius:6px;text-decoration:none;font-weight:bold">' + texto + '</a></p>';
+}
+
+/** Toda demanda precisa de uma referência para ter link, comentários e anexos. */
+function garantirReferencia_(aba, linha, valores) {
+  const atual = String(valores[COL.REFERENCIA - 1] || '');
+  if (atual) return atual;
+  const ref = 'ID|' + Utilities.getUuid();
+  aba.getRange(linha, COL.REFERENCIA).setValue(ref);
+  valores[COL.REFERENCIA - 1] = ref;
+  return ref;
 }
 
 function linkPlanilha_() {

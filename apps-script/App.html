@@ -2,8 +2,14 @@
 (function () {
   'use strict';
 
-  const estado = { ctx: null, sim: null, aba: null, dados: {}, filtros: { texto: '', resp: '', sit: '' }, rhBusca: '' };
+  const estado = {
+    ctx: null, sim: null, aba: null, dados: {}, filtros: { texto: '', resp: '', sit: '' }, rhBusca: '',
+    anoPainel: null, cal: null, calResp: '', graficos: [], linkFeito: false
+  };
   const $ = function (id) { return document.getElementById(id); };
+  const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+  const MESES_CURTOS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+  const COR = { azul: '#257de0', laranja: '#f47230', verde: '#0aac23', amarelo: '#fbb315', vermelho: '#dc3c3d', cinza: '#9c9c9c', navy: '#1F3864' };
 
   /* ---------- utilidades ---------- */
   function esc(s) {
@@ -23,6 +29,7 @@
   }
   function msgErro(e) { return (e && e.message ? e.message : String(e)).replace(/^Error:\s*/, ''); }
   function dataBR(iso) { if (!iso) return ''; const p = iso.split('-'); return p[2] + '/' + p[1] + '/' + p[0]; }
+  function sitDe(it) { return !it.aberto ? 'Encerrado' : (it.prazo ? it.situacao : 'Prazo a definir'); }
   function classeSit(s) {
     if (s === 'Atrasado') return 'Atrasado';
     if (s === 'Vence em breve') return 'Vence';
@@ -31,6 +38,7 @@
     return 'def';
   }
   function textoDias(it) {
+    if (!it.aberto) return it.status;
     if (it.dias === null || !it.prazo) return 'Sem prazo';
     if (it.dias < 0) return Math.abs(it.dias) + (it.dias === -1 ? ' dia' : ' dias') + ' de atraso';
     if (it.dias === 0) return 'Vence hoje';
@@ -41,11 +49,10 @@
     lista.forEach(function (v) { h += '<option' + (v === atual ? ' selected' : '') + '>' + esc(v) + '</option>'; });
     return h;
   }
-  function perfil() { return estado.ctx.usuario.perfil; }
-  function podeGestao(it) {
-    const p = perfil();
-    return p === 'Coordenador' || p === 'Manutenção' || (p === 'RH' && it && it.tipo === 'Gestão de pessoas');
+  function kpi(n, rotulo, cor) {
+    return '<div class="kpi ' + (cor || '') + '"><div class="n">' + esc(n === null ? '–' : n) + '</div><div class="r">' + esc(rotulo) + '</div></div>';
   }
+  function limparGraficos() { estado.graficos.forEach(function (g) { try { g.destroy(); } catch (e) {} }); estado.graficos = []; }
 
   /* ---------- janela ---------- */
   function abrirJanela(titulo, html) {
@@ -65,11 +72,12 @@
       $('quem').innerHTML = esc(u.nome || u.email) + ' · <b>' + esc(u.perfil) + '</b>' +
         (u.simulando ? ' (simulação)' : '') +
         (ctx.linkPlanilha ? ' · <a style="color:#fff" href="' + esc(ctx.linkPlanilha) + '" target="_blank">planilha</a>' : '');
-      if (u.perfilReal === 'Manutenção') {
+      if (ctx.simulacao) {
         $('simular').hidden = false;
-        $('simNome').innerHTML = opcoes(ctx.equipe, estado.sim && estado.sim.nome, '(sem nome)');
+        atualizarNomesSimulacao();
       }
       desenharAbas();
+      abrirLinkDoEmail();
     }).catch(function (e) {
       $('abas').innerHTML = '';
       $('quem').textContent = '';
@@ -77,6 +85,12 @@
     });
   }
 
+  function atualizarNomesSimulacao() {
+    const s = estado.ctx.simulacao;
+    const lista = $('simPerfil').value === 'Colaborador' ? s.pessoas : s.equipe;
+    $('simNome').innerHTML = opcoes(lista, estado.sim && estado.sim.nome, '(sem nome)');
+  }
+  $('simPerfil').onchange = atualizarNomesSimulacao;
   $('simAplicar').onclick = function () {
     const p = $('simPerfil').value;
     estado.sim = p ? { perfil: p, nome: $('simNome').value } : null;
@@ -84,7 +98,18 @@
     iniciar();
   };
 
-  const NOMES_ABAS = { minhas: 'Minhas demandas', painel: 'Painel do coordenador', rh: 'RH' };
+  /** Link vindo do e-mail: ?d=código abre a demanda direto. */
+  function abrirLinkDoEmail() {
+    if (estado.linkFeito || !google.script.url) return;
+    estado.linkFeito = true;
+    google.script.url.getLocation(function (loc) {
+      const id = loc && loc.parameter && loc.parameter.d;
+      if (!id) return;
+      chamar('appAbrirDemanda', estado.sim, id).then(janelaDemanda).catch(function (e) { aviso(msgErro(e), true); });
+    });
+  }
+
+  const NOMES_ABAS = { minhas: 'Minhas demandas', painel: 'Painel do coordenador', calendario: 'Calendário', rh: 'RH', pedidos: 'Meus pedidos ao RH' };
 
   function desenharAbas() {
     const abas = estado.ctx.abas;
@@ -104,13 +129,22 @@
   }
 
   function carregarAba() {
+    limparGraficos();
     $('conteudo').innerHTML = '<div class="carregando">Carregando…</div>';
-    const fn = { minhas: 'appMinhasDemandas', painel: 'appPainel', rh: 'appRH' }[estado.aba];
     const aba = estado.aba;
-    chamar(fn, estado.sim).then(function (d) {
+    let p;
+    if (aba === 'minhas') p = chamar('appMinhasDemandas', estado.sim);
+    else if (aba === 'painel') p = chamar('appPainel', estado.sim, estado.anoPainel);
+    else if (aba === 'calendario') {
+      if (!estado.cal) { const h = new Date(); estado.cal = { ano: h.getFullYear(), mes: h.getMonth() + 1 }; }
+      p = chamar('appCalendario', estado.sim, estado.cal.ano, estado.cal.mes);
+    }
+    else if (aba === 'rh') p = chamar('appRH', estado.sim);
+    else p = chamar('appMeusPedidos', estado.sim);
+    p.then(function (d) {
       if (aba !== estado.aba) return;
       estado.dados[aba] = d;
-      ({ minhas: telaMinhas, painel: telaPainel, rh: telaRH })[aba](d);
+      ({ minhas: telaMinhas, painel: telaPainel, calendario: telaCalendario, rh: telaRH, pedidos: telaPedidos })[aba](d);
     }).catch(function (e) {
       $('conteudo').innerHTML = '<div class="vazio">' + esc(msgErro(e)) + '</div>';
     });
@@ -118,7 +152,7 @@
 
   /* ---------- cartões de demanda ---------- */
   function cartao(it, mostrarResp) {
-    const sit = it.prazo ? it.situacao : 'Prazo a definir';
+    const sit = sitDe(it);
     return '<div class="cartao ' + classeSit(sit) + '" data-linha="' + it.linha + '">' +
       '<div class="t">' + esc(it.tarefa || '(sem descrição)') + '</div>' +
       '<div class="lado"><span class="selo ' + classeSit(sit) + '">' + esc(textoDias(it)) + '</span>' +
@@ -131,8 +165,8 @@
   }
   function ligarCartoes(raiz, itens) {
     const mapa = {}; itens.forEach(function (it) { mapa[it.linha] = it; });
-    Array.prototype.forEach.call(raiz.querySelectorAll('.cartao'), function (c) {
-      c.onclick = function () { janelaDemanda(mapa[c.getAttribute('data-linha')]); };
+    Array.prototype.forEach.call(raiz.querySelectorAll('[data-linha]'), function (c) {
+      c.onclick = function (e) { e.stopPropagation(); janelaDemanda(mapa[c.getAttribute('data-linha')]); };
     });
   }
 
@@ -148,23 +182,22 @@
     h += d.abertas.length ? '<div class="lista" id="lista">' + d.abertas.map(function (it) { return cartao(it, false); }).join('') + '</div>'
       : '<div class="vazio">Nenhuma demanda em aberto no seu nome. 🎉</div>';
     if (d.concluidas.length) {
-      h += '<h3>Concluídas recentemente</h3><div class="rolagem"><table><tr><th>O que foi feito</th><th>Prazo</th><th>Concluída em</th></tr>' +
+      h += '<h3>Concluídas recentemente</h3><div class="rolagem"><table id="tabConc"><tr><th>O que foi feito</th><th>Prazo</th><th>Concluída em</th></tr>' +
         d.concluidas.map(function (it) {
-          return '<tr><td>' + esc(it.tarefa) + '</td><td>' + esc(it.prazoTexto) + '</td><td>' + esc(dataBR(it.concluido)) + '</td></tr>';
+          return '<tr class="clicavel" data-linha="' + it.linha + '"><td>' + esc(it.tarefa) + '</td><td>' + esc(it.prazoTexto) + '</td><td>' + esc(dataBR(it.concluido)) + '</td></tr>';
         }).join('') + '</table></div>';
     }
     $('conteudo').innerHTML = h;
     if ($('lista')) ligarCartoes($('lista'), d.abertas);
+    if ($('tabConc')) ligarCartoes($('tabConc'), d.concluidas);
     $('novaDem').onclick = janelaNovaDemanda;
-  }
-
-  function kpi(n, rotulo, cor) {
-    return '<div class="kpi ' + (cor || '') + '"><div class="n">' + esc(n === null ? '–' : n) + '</div><div class="r">' + esc(rotulo) + '</div></div>';
   }
 
   /* ---------- Painel do coordenador ---------- */
   function telaPainel(d) {
     const k = d.kpis;
+    const g = d.graficos;
+    estado.anoPainel = g.ano;
     let h = '<div class="barra"><h1>Painel do coordenador</h1><button class="btn" id="novaDem">+ Nova demanda</button></div>';
     h += '<div class="kpis">' +
       kpi(k.abertos, 'Demandas em aberto') +
@@ -178,6 +211,15 @@
     h += '<h3>Precisa da sua atenção (' + d.atencao.length + ')</h3>';
     h += d.atencao.length ? '<div class="lista" id="listaAtencao">' + d.atencao.map(function (it) { return cartao(it, true); }).join('') + '</div>'
       : '<div class="vazio">Nada precisa de você agora.</div>';
+
+    h += '<div class="barra" style="margin-top:24px"><h3 style="margin:0">Gráficos</h3><label style="margin:0;display:flex;gap:8px;align-items:center">Ano ' +
+      '<select id="anoPainel" style="width:auto">' + g.anos.map(function (a) { return '<option' + (a === g.ano ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select></label></div>' +
+      '<div class="graficos">' +
+      '<div class="grafico"><h4>Demandas recebidas por mês</h4><div class="area"><canvas id="gRecebidas"></canvas></div></div>' +
+      '<div class="grafico"><h4>Entregas por mês: no prazo x com atraso</h4><div class="area"><canvas id="gEntregas"></canvas></div></div>' +
+      '<div class="grafico"><h4>Situação dos prazos em aberto (hoje)</h4><div class="area"><canvas id="gSituacao"></canvas></div></div>' +
+      '<div class="grafico"><h4>Por onde as demandas chegaram</h4><div class="area"><canvas id="gOrigem"></canvas></div></div>' +
+      '</div>';
 
     if (d.carga.length) {
       const max = Math.max.apply(null, d.carga.map(function (c) { return c.abertos; }));
@@ -202,8 +244,58 @@
     $('conteudo').innerHTML = h;
     if ($('listaAtencao')) ligarCartoes($('listaAtencao'), d.atencao);
     $('novaDem').onclick = janelaNovaDemanda;
+    $('anoPainel').onchange = function () { estado.anoPainel = Number(this.value); carregarAba(); };
     ['fTexto', 'fResp', 'fSit'].forEach(function (id) { $(id).oninput = filtrarTodas; });
     filtrarTodas();
+    desenharGraficos(g);
+  }
+
+  function desenharGraficos(g) {
+    limparGraficos();
+    if (typeof Chart === 'undefined') {
+      Array.prototype.forEach.call(document.querySelectorAll('.grafico .area'), function (a) { a.innerHTML = '<div class="vazio">Não consegui carregar os gráficos.</div>'; });
+      return;
+    }
+    Chart.defaults.font.family = 'Arial, Helvetica, sans-serif';
+    Chart.defaults.color = '#666';
+    const eixos = function (empilhado, horizontal) {
+      const valor = { beginAtZero: true, stacked: !!empilhado, ticks: { precision: 0 }, grid: { color: '#eceff3' }, border: { display: false } };
+      const cat = { stacked: !!empilhado, grid: { display: false } };
+      return horizontal ? { x: valor, y: cat } : { x: cat, y: valor };
+    };
+    const barra = { borderRadius: 4, borderSkipped: 'start', maxBarThickness: 34, borderColor: '#fff', borderWidth: 1 };
+    const base = function (extra) {
+      return Object.assign({ responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { display: false }, tooltip: { backgroundColor: '#191919', padding: 10 } } }, extra || {});
+    };
+
+    estado.graficos.push(new Chart($('gRecebidas'), {
+      type: 'bar',
+      data: { labels: MESES_CURTOS, datasets: [Object.assign({ label: 'Recebidas', data: g.meses.map(function (m) { return m.recebidas; }), backgroundColor: COR.azul }, barra)] },
+      options: base({ scales: eixos(false) })
+    }));
+    estado.graficos.push(new Chart($('gEntregas'), {
+      type: 'bar',
+      data: { labels: MESES_CURTOS, datasets: [
+        Object.assign({ label: 'No prazo', data: g.meses.map(function (m) { return m.noPrazo; }), backgroundColor: COR.verde }, barra),
+        Object.assign({ label: 'Com atraso', data: g.meses.map(function (m) { return m.atraso; }), backgroundColor: COR.vermelho }, barra),
+        Object.assign({ label: 'Sem prazo definido', data: g.meses.map(function (m) { return m.semPrazo; }), backgroundColor: COR.cinza }, barra)
+      ] },
+      options: base({ scales: eixos(true), plugins: { legend: { display: true, position: 'bottom', labels: { boxWidth: 12 } }, tooltip: { backgroundColor: '#191919', padding: 10 } } })
+    }));
+    const sit = ['Atrasado', 'Vence em breve', 'No prazo', 'Prazo a definir'];
+    estado.graficos.push(new Chart($('gSituacao'), {
+      type: 'bar',
+      data: { labels: sit, datasets: [Object.assign({ label: 'Demandas', data: sit.map(function (s) { return g.situacoes[s]; }),
+        backgroundColor: [COR.vermelho, COR.amarelo, COR.verde, COR.cinza] }, barra)] },
+      options: base({ indexAxis: 'y', scales: eixos(false, true), interaction: { mode: 'nearest', intersect: true } })
+    }));
+    estado.graficos.push(new Chart($('gOrigem'), {
+      type: 'bar',
+      data: { labels: g.origens.length ? g.origens.map(function (o) { return o.origem; }) : ['Nenhuma demanda no ano'],
+        datasets: [Object.assign({ label: 'Demandas', data: g.origens.length ? g.origens.map(function (o) { return o.total; }) : [0], backgroundColor: COR.azul }, barra)] },
+      options: base({ indexAxis: 'y', scales: eixos(false, true), interaction: { mode: 'nearest', intersect: true } })
+    }));
   }
 
   function filtrarTodas() {
@@ -211,7 +303,7 @@
     estado.filtros = { texto: $('fTexto').value, resp: $('fResp').value, sit: $('fSit').value };
     const t = estado.filtros.texto.toLowerCase();
     const itens = d.todos.filter(function (it) {
-      const sit = it.prazo ? it.situacao : 'Prazo a definir';
+      const sit = sitDe(it);
       if (estado.filtros.resp && (it.responsavel || 'Sem responsável') !== estado.filtros.resp) return false;
       if (estado.filtros.sit && sit !== estado.filtros.sit) return false;
       if (t && (it.tarefa + ' ' + it.processo + ' ' + it.orgao + ' ' + it.tipo + ' ' + it.responsavel).toLowerCase().indexOf(t) === -1) return false;
@@ -221,35 +313,164 @@
     ligarCartoes($('listaTodas'), itens);
   }
 
-  /* ---------- janela de uma demanda ---------- */
+  /* ---------- Calendário ---------- */
+  function telaCalendario(d) {
+    const ano = d.ano, mes = d.mes;
+    const resps = [];
+    d.itens.forEach(function (it) { const r = it.responsavel || 'Sem responsável'; if (resps.indexOf(r) === -1) resps.push(r); });
+    resps.sort();
+    if (estado.calResp && resps.indexOf(estado.calResp) === -1) estado.calResp = '';
+    const itens = d.itens.filter(function (it) { return !estado.calResp || (it.responsavel || 'Sem responsável') === estado.calResp; });
+    const porDia = {};
+    itens.forEach(function (it) { (porDia[it.prazo] = porDia[it.prazo] || []).push(it); });
+
+    let h = '<div class="barra"><h1>Calendário de prazos</h1><div class="nav-cal">' +
+      '<button class="btn claro fino" id="calAnt" aria-label="Mês anterior">‹</button>' +
+      '<b>' + MESES[mes - 1] + ' de ' + ano + '</b>' +
+      '<button class="btn claro fino" id="calProx" aria-label="Próximo mês">›</button>' +
+      '<button class="btn claro fino" id="calHoje">Hoje</button></div></div>';
+    if (d.todos && resps.length > 1) {
+      h += '<div class="filtros"><select id="calResp">' + opcoes(resps, estado.calResp, 'Todos os responsáveis') + '</select></div>';
+    }
+    h += '<div class="legenda" style="margin-bottom:8px"><span><i style="background:var(--vermelho)"></i>Atrasado</span><span><i style="background:var(--amarelo)"></i>Vence em breve</span>' +
+      '<span><i style="background:var(--verde)"></i>No prazo</span><span><i style="background:var(--cinza)"></i>Concluído</span></div>';
+
+    const primeiro = new Date(ano, mes - 1, 1);
+    const diasNoMes = new Date(ano, mes, 0).getDate();
+    const hoje = new Date(); const hojeIso = hoje.getFullYear() + '-' + ('0' + (hoje.getMonth() + 1)).slice(-2) + '-' + ('0' + hoje.getDate()).slice(-2);
+    h += '<div class="cal"><div class="cal-cab">Dom</div><div class="cal-cab">Seg</div><div class="cal-cab">Ter</div><div class="cal-cab">Qua</div><div class="cal-cab">Qui</div><div class="cal-cab">Sex</div><div class="cal-cab">Sáb</div>';
+    for (let i = 0; i < primeiro.getDay(); i++) h += '<div class="cal-dia fora"></div>';
+    for (let dia = 1; dia <= diasNoMes; dia++) {
+      const iso = ano + '-' + ('0' + mes).slice(-2) + '-' + ('0' + dia).slice(-2);
+      const lista = porDia[iso] || [];
+      h += '<div class="cal-dia' + (iso === hojeIso ? ' hoje' : '') + '"><div class="cal-n">' + dia + '</div>' +
+        lista.slice(0, 3).map(function (it) {
+          return '<div class="chip ' + classeSit(sitDe(it)) + '" data-linha="' + it.linha + '" title="' + esc(it.tarefa + ' · ' + (it.responsavel || 'Sem responsável')) + '">' + esc(it.tarefa) + '</div>';
+        }).join('') +
+        (lista.length > 3 ? '<div class="chip mais" data-dia="' + iso + '">+' + (lista.length - 3) + ' mais</div>' : '') + '</div>';
+    }
+    h += '</div>';
+
+    const ordenados = itens.slice().sort(function (a, b) { return a.prazo < b.prazo ? -1 : a.prazo > b.prazo ? 1 : 0; });
+    h += '<h3>Prazos do mês (' + ordenados.length + ')</h3>' + (ordenados.length
+      ? '<div class="lista" id="calLista">' + ordenados.map(function (it) { return cartao(it, d.todos); }).join('') + '</div>'
+      : '<div class="vazio">Nenhum prazo neste mês.</div>');
+    $('conteudo').innerHTML = h;
+
+    ligarCartoes(document.querySelector('.cal'), itens);
+    if ($('calLista')) ligarCartoes($('calLista'), ordenados);
+    Array.prototype.forEach.call(document.querySelectorAll('.chip.mais'), function (c) {
+      c.onclick = function () {
+        const dia = c.getAttribute('data-dia');
+        const lista = porDia[dia] || [];
+        abrirJanela('Prazos de ' + dataBR(dia), '<div class="lista" id="listaDia">' + lista.map(function (it) { return cartao(it, true); }).join('') + '</div>');
+        ligarCartoes($('listaDia'), lista);
+      };
+    });
+    const mudar = function (delta) {
+      let m = estado.cal.mes + delta, a = estado.cal.ano;
+      if (m < 1) { m = 12; a--; } if (m > 12) { m = 1; a++; }
+      estado.cal = { ano: a, mes: m }; carregarAba();
+    };
+    $('calAnt').onclick = function () { mudar(-1); };
+    $('calProx').onclick = function () { mudar(1); };
+    $('calHoje').onclick = function () { const x = new Date(); estado.cal = { ano: x.getFullYear(), mes: x.getMonth() + 1 }; carregarAba(); };
+    if ($('calResp')) $('calResp').onchange = function () { estado.calResp = this.value; telaCalendario(estado.dados.calendario); };
+  }
+
+  /* ---------- janela de uma demanda (com linha do tempo) ---------- */
   function janelaDemanda(it) {
-    const gestao = podeGestao(it);
+    if (!it) return;
     const l = estado.ctx.listas;
     let h = '<div class="info"><b>' + esc(it.tarefa) + '</b><br>' + esc(it.tipo) +
       (it.processo && it.processo !== '-' ? ' · ' + esc(it.processo) : '') + (it.orgao && it.orgao !== '-' ? ' · ' + esc(it.orgao) : '') +
       '<br>Responsável: ' + esc(it.responsavel || 'ninguém ainda') + ' · Prazo: ' + esc(it.prazoTexto) + ' (' + esc(textoDias(it)) + ')' +
-      (it.recebido ? '<br>Recebida em ' + esc(dataBR(it.recebido)) : '') + (it.origem ? ' · Origem: ' + esc(it.origem) : '') + '</div>';
-    h += '<div class="grade">';
-    h += '<div><label>Status</label><select id="dStatus">' + opcoes(l.status, it.status) + '</select></div>';
-    if (gestao) {
-      h += '<div><label>Prioridade</label><select id="dPrior">' + opcoes(l.prioridades, it.prioridade, '-') + '</select></div>';
-      h += '<div><label>Responsável</label><select id="dResp">' + opcoes(l.responsaveis, it.responsavel, 'Sem responsável') + '</select></div>';
-      h += '<div><label>Prazo</label><input type="date" id="dPrazo" value="' + esc(it.prazo) + '"><div class="dica">Deixe vazio para "prazo a definir".</div></div>';
+      (it.recebido ? '<br>Recebida em ' + esc(dataBR(it.recebido)) : '') + (it.origem ? ' · Origem: ' + esc(it.origem) : '') +
+      (!it.podeEditar ? '<br>Status: <b>' + esc(it.status) + '</b>' + (it.obs ? '<br>Observações: ' + esc(it.obs) : '') : '') + '</div>';
+    if (it.podeEditar) {
+      h += '<div class="grade">';
+      h += '<div><label>Status</label><select id="dStatus">' + opcoes(l.status, it.status) + '</select></div>';
+      if (it.podeGerir) {
+        h += '<div><label>Prioridade</label><select id="dPrior">' + opcoes(l.prioridades, it.prioridade, '-') + '</select></div>';
+        h += '<div><label>Responsável</label><select id="dResp">' + opcoes(l.responsaveis, it.responsavel, 'Sem responsável') + '</select></div>';
+        h += '<div><label>Prazo</label><input type="date" id="dPrazo" value="' + esc(it.prazo) + '"><div class="dica">Deixe vazio para "prazo a definir".</div></div>';
+      }
+      h += '<div class="inteira"><label>Observações</label><textarea id="dObs">' + esc(it.obs) + '</textarea></div></div>';
+      if (!it.podeGerir) h += '<div class="dica">Para mudar prazo ou responsável, fale com o coordenador.</div>';
+      h += '<div class="acoes"><button class="btn claro" id="dCancelar">Fechar</button><button class="btn" id="dSalvar">Salvar</button></div>';
     }
-    h += '<div class="inteira"><label>Observações</label><textarea id="dObs">' + esc(it.obs) + '</textarea></div></div>';
-    if (!gestao) h += '<div class="dica">Para mudar prazo ou responsável, fale com o coordenador.</div>';
-    h += '<div class="acoes"><button class="btn claro" id="dCancelar">Cancelar</button><button class="btn" id="dSalvar">Salvar</button></div>';
-    abrirJanela('Demanda', h);
-    $('dCancelar').onclick = fecharJanela;
-    $('dSalvar').onclick = function () {
-      const m = { status: $('dStatus').value, obs: $('dObs').value };
-      if (gestao) { m.prioridade = $('dPrior').value; m.responsavel = $('dResp').value; m.prazo = $('dPrazo').value; }
-      if (gestao && m.prioridade === '' && it.prioridade === '') delete m.prioridade;
-      this.disabled = true;
-      chamar('appAtualizarDemanda', estado.sim, it.linha, it.tarefa, m).then(function () {
-        fecharJanela(); aviso('Demanda atualizada.'); carregarAba();
-      }).catch(function (e) { $('dSalvar').disabled = false; aviso(msgErro(e), true); });
+    h += '<h3>Comentários e anexos</h3>' +
+      '<textarea id="cTexto" placeholder="Escreva um comentário. Quem está do outro lado recebe por e-mail."></textarea>' +
+      '<div class="acoes" style="margin-top:8px;justify-content:space-between;flex-wrap:wrap">' +
+      '<label class="btn claro fino" style="margin:0;color:var(--navy);cursor:pointer">📎 Anexar arquivo<input type="file" id="cArquivo" hidden></label>' +
+      '<button class="btn fino" id="cEnviar">Comentar</button></div>' +
+      '<div class="dica">Arquivos de até ' + estado.ctx.limiteAnexoMB + ' MB. O comentário escrito acima vai junto com o anexo.</div>' +
+      '<div id="linhaTempo" class="tempo"><div class="carregando">Carregando…</div></div>';
+    abrirJanela(it.ehPedido ? 'Pedido ao RH' : 'Demanda', h);
+
+    if (it.podeEditar) {
+      $('dCancelar').onclick = fecharJanela;
+      $('dSalvar').onclick = function () {
+        const m = { status: $('dStatus').value, obs: $('dObs').value };
+        if (it.podeGerir) { m.prioridade = $('dPrior').value; m.responsavel = $('dResp').value; m.prazo = $('dPrazo').value; }
+        this.disabled = true;
+        chamar('appAtualizarDemanda', estado.sim, it.linha, it.tarefa, m).then(function () {
+          fecharJanela(); aviso('Demanda atualizada.'); carregarAba();
+        }).catch(function (e) { $('dSalvar').disabled = false; aviso(msgErro(e), true); });
+      };
+    }
+    $('cEnviar').onclick = function () {
+      const texto = $('cTexto').value.trim();
+      if (!texto) { aviso('Escreva o comentário.', true); return; }
+      const b = this; b.disabled = true;
+      chamar('appComentar', estado.sim, it.linha, it.tarefa, texto).then(function (lt) {
+        $('cTexto').value = ''; b.disabled = false; desenharLinhaTempo(lt); aviso('Comentário enviado.');
+      }).catch(function (e) { b.disabled = false; aviso(msgErro(e), true); });
     };
+    $('cArquivo').onchange = function () {
+      const f = this.files && this.files[0];
+      if (!f) return;
+      if (f.size > estado.ctx.limiteAnexoMB * 1024 * 1024) { aviso('O arquivo passa de ' + estado.ctx.limiteAnexoMB + ' MB.', true); this.value = ''; return; }
+      const entrada = this;
+      aviso('Enviando ' + f.name + '…');
+      const leitor = new FileReader();
+      leitor.onload = function () {
+        const base64 = String(leitor.result).split(',')[1] || '';
+        chamar('appAnexar', estado.sim, it.linha, it.tarefa, { nome: f.name, tipo: f.type, base64: base64, comentario: $('cTexto').value })
+          .then(function (lt) { $('cTexto').value = ''; entrada.value = ''; desenharLinhaTempo(lt); aviso('Arquivo anexado.'); })
+          .catch(function (e) { entrada.value = ''; aviso(msgErro(e), true); });
+      };
+      leitor.readAsDataURL(f);
+    };
+    chamar('appDetalhes', estado.sim, it.linha, it.tarefa).then(function (d) { desenharLinhaTempo(d.linhaTempo); })
+      .catch(function (e) { $('linhaTempo').innerHTML = '<div class="dica">' + esc(msgErro(e)) + '</div>'; });
+  }
+
+  function desenharLinhaTempo(lista) {
+    if (!$('linhaTempo')) return;
+    if (!lista.length) { $('linhaTempo').innerHTML = '<div class="dica">Nenhum comentário ainda.</div>'; return; }
+    $('linhaTempo').innerHTML = lista.map(function (e) {
+      const icone = e.tipo === 'Comentário' ? '💬' : e.tipo === 'Anexo' ? '📎' : '•';
+      return '<div class="evento ' + esc(e.tipo) + '"><div class="ev-topo">' + icone + ' <b>' + esc(e.quem) + '</b> <span class="dica">' + esc(e.quando) + '</span></div>' +
+        (e.texto ? '<div class="ev-texto">' + esc(e.texto).replace(/\n/g, '<br>') + '</div>' : '') +
+        (e.arquivoId ? '<button class="btn claro fino baixar" data-id="' + esc(e.arquivoId) + '">⬇ ' + esc(e.arquivoNome) + '</button>' : '') + '</div>';
+    }).join('');
+    Array.prototype.forEach.call($('linhaTempo').querySelectorAll('.baixar'), function (b) {
+      b.onclick = function () { baixarAnexo(b.getAttribute('data-id'), b); };
+    });
+  }
+
+  function baixarAnexo(id, botao) {
+    botao.disabled = true;
+    chamar('appBaixarAnexo', estado.sim, id).then(function (a) {
+      botao.disabled = false;
+      const bin = atob(a.base64); const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const url = URL.createObjectURL(new Blob([bytes], { type: a.tipo }));
+      const link = document.createElement('a'); link.href = url; link.download = a.nome;
+      document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+    }).catch(function (e) { botao.disabled = false; aviso(msgErro(e), true); });
   }
 
   function janelaNovaDemanda() {
@@ -278,6 +499,60 @@
     };
   }
 
+  /* ---------- Meus pedidos ao RH ---------- */
+  function telaPedidos(d) {
+    let h = '<div class="barra"><h1>Meus pedidos ao RH</h1><button class="btn" id="novoPed">+ Novo pedido</button></div>';
+    h += '<div class="kpis">' + kpi(d.abertos.length, 'Em andamento') + kpi(d.encerrados.length, 'Concluídos ou cancelados', 'verde') + '</div>';
+    h += '<h3>Em andamento</h3>' + (d.abertos.length
+      ? '<div class="lista" id="pedAbertos">' + d.abertos.map(function (it) { return cartaoPedido(it); }).join('') + '</div>'
+      : '<div class="vazio">Você não tem pedidos em andamento.</div>');
+    if (d.encerrados.length) {
+      h += '<h3>Encerrados</h3><div class="rolagem"><table id="pedEnc"><tr><th>Pedido</th><th>Feito em</th><th>Status</th><th>Concluído em</th></tr>' +
+        d.encerrados.map(function (it) {
+          return '<tr class="clicavel" data-linha="' + it.linha + '"><td>' + esc(it.tarefa) + '</td><td>' + esc(dataBR(it.recebido)) + '</td><td>' + esc(it.status) +
+            '</td><td>' + esc(dataBR(it.concluido)) + '</td></tr>';
+        }).join('') + '</table></div>';
+    }
+    $('conteudo').innerHTML = h;
+    if ($('pedAbertos')) ligarCartoes($('pedAbertos'), d.abertos);
+    if ($('pedEnc')) ligarCartoes($('pedEnc'), d.encerrados);
+    $('novoPed').onclick = janelaNovoPedido;
+  }
+
+  function cartaoPedido(it) {
+    const sit = sitDe(it);
+    return '<div class="cartao ' + classeSit(sit) + '" data-linha="' + it.linha + '">' +
+      '<div class="t">' + esc(it.tarefa) + '</div>' +
+      '<div class="lado"><span class="selo ' + classeSit(sit) + '">' + esc(it.status) + '</span><span class="dica">Resposta até ' + esc(it.prazoTexto) + '</span></div>' +
+      '<div class="meta">Feito em ' + esc(dataBR(it.recebido)) + (it.responsavel ? ' · com ' + esc(it.responsavel) : '') + ' · toque para ver ou comentar</div></div>';
+  }
+
+  function janelaNovoPedido() {
+    const tipos = estado.ctx.listas.tiposPedido;
+    let h = '<div class="grade">' +
+      '<div class="inteira"><label>Tipo de pedido *</label><select id="pTipo"><option value="">Escolha…</option>' +
+      tipos.map(function (t) { return '<option>' + esc(t.tipo) + '</option>'; }).join('') + '</select><div class="dica" id="pExpl"></div></div>' +
+      '<div class="inteira"><label>Descreva o pedido *</label><textarea id="pDesc" maxlength="500" placeholder="O que você precisa?"></textarea></div>' +
+      '<div><label>Precisa até (opcional)</label><input type="date" id="pAte"></div></div>' +
+      '<div class="dica">Não envie diagnóstico, CID ou dados de saúde por aqui. Atestados: escolha o tipo e anexe depois de enviar o pedido.</div>' +
+      '<div class="acoes"><button class="btn claro" id="pCancelar">Cancelar</button><button class="btn" id="pEnviar">Enviar pedido</button></div>';
+    abrirJanela('Novo pedido ao RH', h);
+    $('pTipo').onchange = function () {
+      const t = tipos.filter(function (x) { return x.tipo === $('pTipo').value; })[0];
+      $('pExpl').textContent = t ? (t.explicacao ? t.explicacao + '. ' : '') + 'Prazo de resposta: ' + t.dias + ' dias úteis.' : '';
+    };
+    $('pCancelar').onclick = fecharJanela;
+    $('pEnviar').onclick = function () {
+      const d = { tipo: $('pTipo').value, descricao: $('pDesc').value, ate: $('pAte').value };
+      if (!d.tipo) { aviso('Escolha o tipo de pedido.', true); return; }
+      if (!d.descricao.trim()) { aviso('Descreva o pedido.', true); return; }
+      this.disabled = true;
+      chamar('appNovoPedido', estado.sim, d).then(function (r) {
+        fecharJanela(); aviso('Pedido enviado. Resposta até ' + r.prazo + '.'); carregarAba();
+      }).catch(function (e) { $('pEnviar').disabled = false; aviso(msgErro(e), true); });
+    };
+  }
+
   /* ---------- RH ---------- */
   function telaRH(d) {
     const k = d.kpis;
@@ -286,7 +561,7 @@
     h += '<div class="kpis">' + kpi(k.ativos, 'Colaboradores ativos') + kpi(k.afastados, 'Afastados agora', k.afastados ? 'amarelo' : 'cinza') +
       kpi(k.experiencia, 'Em contrato de experiência') + kpi(k.prazosAbertos, 'Prazos de pessoal em aberto') +
       kpi(k.prazosAtrasados, 'Prazos de pessoal atrasados', k.prazosAtrasados ? 'vermelho' : 'verde') + '</div>';
-    h += '<h3>Prazos de pessoal</h3>';
+    h += '<h3>Prazos de pessoal e pedidos dos colaboradores</h3>';
     h += d.prazos.length ? '<div class="lista" id="listaRH">' + d.prazos.map(function (it) { return cartao(it, true); }).join('') + '</div>'
       : '<div class="vazio">Nenhum prazo de pessoal em aberto.</div>';
     h += '<h3>Colaboradores</h3><div class="filtros"><input id="rhBusca" placeholder="Buscar por nome, matrícula, setor, vínculo…" value="' + esc(estado.rhBusca) + '"></div>' +
@@ -308,12 +583,12 @@
     });
     $('tabPessoas').innerHTML = '<tr><th>Matrícula</th><th>Nome</th><th>Cargo</th><th>Setor</th><th>Vínculo</th><th>Admissão</th><th>Situação</th></tr>' +
       (lista.length ? lista.map(function (p) {
-        return '<tr class="clicavel" data-linha="' + p.linha + '"><td>' + esc(p.matricula) + '</td><td>' + esc(p.nome) + '</td><td>' + esc(p.cargo) +
+        return '<tr class="clicavel" data-pessoa="' + p.linha + '"><td>' + esc(p.matricula) + '</td><td>' + esc(p.nome) + '</td><td>' + esc(p.cargo) +
           '</td><td>' + esc(p.setor) + '</td><td>' + esc(p.vinculo) + '</td><td>' + esc(p.admissaoTexto) + '</td><td>' + esc(p.situacao) + '</td></tr>';
       }).join('') : '<tr><td colspan="7" class="vazio">Ninguém encontrado.</td></tr>');
     const mapa = {}; lista.forEach(function (p) { mapa[p.linha] = p; });
     Array.prototype.forEach.call($('tabPessoas').querySelectorAll('tr.clicavel'), function (tr) {
-      tr.onclick = function () { janelaPessoa(mapa[tr.getAttribute('data-linha')]); };
+      tr.onclick = function () { janelaPessoa(mapa[tr.getAttribute('data-pessoa')]); };
     });
   }
 
@@ -331,7 +606,7 @@
       '<div><label>Vínculo</label><select id="p_vinculo">' + opcoes(l.vinculos, v.vinculo, '-') + '</select></div>' +
       '<div><label>Gestor imediato</label><input id="p_gestor" list="listaGestores" value="' + esc(v.gestor || '') + '"><datalist id="listaGestores">' +
       l.responsaveis.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist></div>' +
-      campo('email', 'E-mail', 'email') + campo('admissao', 'Data de admissão', 'date') +
+      campo('email', 'E-mail', 'email', { dica: 'Com o e-mail, o colaborador acessa o app para fazer pedidos ao RH.' }) + campo('admissao', 'Data de admissão', 'date') +
       campo('fimContrato', 'Fim do contrato', 'date', { dica: 'Estagiário, aprendiz, temporário ou PJ.' }) +
       campo('feriasGozadas', 'Períodos de férias já gozados', 'number', { dica: 'Recém-admitido = 0.' }) +
       campo('proximoExame', 'Próximo exame periódico (ASO)', 'date') + campo('desligamento', 'Data de desligamento', 'date') +

@@ -9,7 +9,8 @@ Cada commit na branch `main` que mexe na pasta `apps-script/` publica o código 
 | Arquivo | O que é |
 |---|---|
 | `apps-script/Automacao.js` | Alertas, e-mails, prazos de pessoal, formulários, relatórios, histórico e teste de saúde |
-| `apps-script/WebApp.js` | Lado do servidor do app web: quem entra, o que cada perfil vê e pode alterar |
+| `apps-script/WebApp.js` | Lado do servidor do app web: quem entra, o que cada perfil vê e pode alterar, painel e calendário |
+| `apps-script/Recursos.js` | Pedidos ao RH, comentários (linha do tempo) e anexos |
 | `apps-script/Index.html`, `Estilo.html`, `App.html` | Telas do app web |
 | `apps-script/appsscript.json` | Configuração do projeto (fuso, quem acessa o app) |
 | `.github/workflows/publicar.yml` | Publicação automática a cada commit |
@@ -22,6 +23,7 @@ O perfil vem da coluna **Perfil no app** da aba **Equipe** (pelo e-mail de quem 
 
 | Perfil | Vê |
 |---|---|
+| Colaborador | Qualquer pessoa ativa da aba Pessoas, pelo e-mail: Meus pedidos ao RH (faz pedidos, acompanha, comenta e anexa) |
 | Equipe | Minhas demandas: muda status e observações das próprias demandas e registra demandas novas |
 | Coordenador | Painel com o que precisa dele; pode mudar prazo, responsável e prioridade de qualquer demanda. O e-mail do coordenador em Configurações já vira Coordenador |
 | RH | Colaboradores, afastamentos e prazos de pessoal |
@@ -30,6 +32,10 @@ O perfil vem da coluna **Perfil no app** da aba **Equipe** (pelo e-mail de quem 
 Quem não está na aba Equipe (nem é o coordenador ou a manutenção) vê "Acesso não liberado". Todas as regras são conferidas no servidor.
 
 O que é alterado pelo app vai para a aba **Histórico de alterações** com o e-mail da pessoa e "(app)".
+
+Cada demanda tem uma **linha do tempo** (aba **Comentários**): comentários, alterações e anexos. Quem comenta avisa o outro lado por e-mail. Os **anexos** ficam numa pasta privada do Drive da conta dona do app ("Anexos - Controle de Prazos"); o download só passa pelo app, que confere quem pode ver.
+
+Os **e-mails de alerta** trazem o botão "Abrir a demanda no app". Para isso, cole o link do app (terminando em `/exec`) na aba **Configurações, linha 21**.
 
 ## Configuração (uma única vez)
 
