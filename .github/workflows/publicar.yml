@@ -1,0 +1,66 @@
+# Publica o código da pasta apps-script/ no Apps Script da planilha a cada commit na main.
+# Segredos necessários (Settings > Secrets and variables > Actions):
+#   CLASPRC_JSON   conteúdo do arquivo ~/.clasprc.json gerado pelo "clasp login"
+#   SCRIPT_ID      ID do script (Apps Script > Configurações do projeto > ID do script)
+#   DEPLOYMENT_ID  (opcional) ID da implantação do app web, para o link do app continuar o mesmo
+name: Publicar no Apps Script
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps-script/**'
+      - '.github/workflows/publicar.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: apps-script
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Instalar o clasp
+        run: npm install -g @google/clasp@2.4.2
+
+      - name: Conferir os segredos
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
+        run: |
+          if [ -z "$CLASPRC_JSON" ] || [ -z "$SCRIPT_ID" ]; then
+            echo "::error::Faltam os segredos CLASPRC_JSON e/ou SCRIPT_ID. Veja o README."
+            exit 1
+          fi
+
+      - name: Preparar credenciais
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
+        run: |
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          printf '{"scriptId":"%s","rootDir":"apps-script"}' "$SCRIPT_ID" > .clasp.json
+
+      - name: Enviar o código para o Apps Script
+        run: clasp push --force
+
+      - name: Atualizar o app web (mesmo link)
+        env:
+          DEPLOYMENT_ID: ${{ secrets.DEPLOYMENT_ID }}
+        run: |
+          if [ -z "$DEPLOYMENT_ID" ]; then
+            echo "Sem DEPLOYMENT_ID: o código foi atualizado, mas o app web não. Veja o README."
+            exit 0
+          fi
+          clasp deploy --deploymentId "$DEPLOYMENT_ID" --description "Commit ${GITHUB_SHA::7}"
+
+      - name: Apagar credenciais
+        if: always()
+        run: rm -f ~/.clasprc.json .clasp.json

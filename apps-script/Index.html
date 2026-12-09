@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <?!= incluir_('Estilo'); ?>
+</head>
+<body>
+  <header class="topo">
+    <div class="marca">Controle de Prazos</div>
+    <div class="quem" id="quem">Carregando…</div>
+  </header>
+
+  <div class="simular" id="simular" hidden>
+    <span>Ver como:</span>
+    <select id="simPerfil">
+      <option value="">Meu perfil (Manutenção)</option>
+      <option value="Equipe">Equipe</option>
+      <option value="Coordenador">Coordenador</option>
+      <option value="RH">RH</option>
+    </select>
+    <select id="simNome"><option value="">(sem nome)</option></select>
+    <button class="btn fino" id="simAplicar">Aplicar</button>
+  </div>
+
+  <nav class="abas" id="abas"></nav>
+
+  <main id="conteudo">
+    <div class="carregando">Carregando…</div>
+  </main>
+
+  <div class="fundo" id="fundo" hidden>
+    <div class="janela" role="dialog" aria-modal="true">
+      <div class="janela-topo">
+        <h2 id="janelaTitulo"></h2>
+        <button class="fechar" id="janelaFechar" aria-label="Fechar">×</button>
+      </div>
+      <div id="janelaCorpo"></div>
+    </div>
+  </div>
+
+  <div class="aviso" id="aviso" hidden></div>
+
+  <?!= incluir_('App'); ?>
+</body>
+</html>
