@@ -11,6 +11,10 @@
 
   .topo { background: var(--navy); color: #fff; display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; gap: 12px; flex-wrap: wrap; }
   .marca { font-size: 18px; font-weight: bold; }
+  .topo-dir { display: flex; align-items: center; gap: 10px; }
+  .btn-suporte { background: #fff; color: var(--navy); border: 0; border-radius: 20px; padding: 8px 14px; font: inherit; font-size: 13px;
+                 font-weight: bold; cursor: pointer; white-space: nowrap; }
+  .btn-suporte:hover { background: #e3effc; }
   .usuario { position: relative; }
   .usuario-btn { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18);
                  color: #fff; border-radius: 30px; padding: 4px 12px 4px 4px; cursor: pointer; font: inherit; }
@@ -163,6 +167,7 @@
 
   @media (max-width: 640px) {
     .usuario-txt { display: none; }
+    .btn-suporte { padding: 7px 10px; font-size: 12px; }
     .usuario-btn { padding: 4px; }
     .quadro { grid-template-columns: 1fr; }
     .graficos { grid-template-columns: 1fr; }

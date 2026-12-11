@@ -108,6 +108,7 @@
       $('mPlanilha').hidden = !ctx.linkPlanilha;
       if (ctx.linkPlanilha) $('mPlanilha').href = ctx.linkPlanilha;
       $('usuario').hidden = false;
+      $('btnChamado').hidden = ctx.abas.indexOf('meuschamados') === -1;
       if (ctx.simulacao) {
         $('simular').hidden = false;
         $('simMeu').textContent = 'Meu perfil (' + u.perfilReal + ')';
@@ -133,7 +134,7 @@
   /* ---------- telas de entrada ---------- */
   function limparTopo() {
     fecharJanela(); limparGraficos();
-    fecharCascata(); $('abas').innerHTML = ''; $('simular').hidden = true; $('usuario').hidden = true; fecharMenu();
+    fecharCascata(); $('abas').innerHTML = ''; $('simular').hidden = true; $('usuario').hidden = true; $('btnChamado').hidden = true; fecharMenu();
     clearInterval(estado.vigia);
     estado.sim = null; estado.aba = null;
   }
@@ -461,13 +462,15 @@
   /* ---------- Meus chamados (quem abre) ---------- */
   function telaMeusChamados(d) {
     let h = '<div class="barra"><h1>Meus chamados</h1><button class="btn" id="novoCh">+ Abrir chamado</button></div>';
-    h += '<div class="info">Precisa de ajuda da <b>TI</b> ou da <b>Coordenação</b>? Abra um chamado: a área recebe na hora e você acompanha por aqui. Para assuntos de RH, use <b>Pedidos ao RH</b>.</div>';
+    h += '<div class="info">Computador, impressora, internet, sistema ou acesso com problema? Abra um chamado para a <b>TI</b>. ' +
+      'Também dá para abrir para a <b>Coordenação</b>. A área recebe na hora e você acompanha por aqui. O botão <b>🛠 Abrir chamado</b> fica sempre no topo da tela. ' +
+      'Para assuntos de RH, use <b>Meus pedidos ao RH</b>.</div>';
     h += '<h3>Em andamento</h3>' + (d.abertos.length ? '<div class="lista" id="mcAb">' + d.abertos.map(cartaoChamado).join('') + '</div>' : '<div class="vazio">Nenhum chamado em andamento.</div>');
     if (d.encerrados.length) h += '<h3>Encerrados</h3><div class="lista" id="mcEn">' + d.encerrados.map(cartaoChamado).join('') + '</div>';
     $('conteudo').innerHTML = h;
     if ($('mcAb')) ligarCartoes($('mcAb'), d.abertos);
     if ($('mcEn')) ligarCartoes($('mcEn'), d.encerrados);
-    $('novoCh').onclick = janelaNovoChamado;
+    $('novoCh').onclick = function () { janelaNovoChamado('TI'); };
   }
   function cartaoChamado(it) {
     const estado_ = !it.aberto ? it.status : (it.responsavel ? 'Em atendimento com ' + it.responsavel : 'Aguardando atendimento');
@@ -475,10 +478,14 @@
       '<div class="lado"><span class="selo ' + classeSit(sitDe(it)) + '">' + esc(estado_) + '</span><span class="dica">Previsão: ' + esc(it.prazoTexto) + '</span></div>' +
       '<div class="meta">' + esc(it.area) + ' · aberto em ' + esc(dataBR(it.recebido)) + ' · toque para ver ou comentar</div></div>';
   }
-  function janelaNovoChamado() {
+  const NOMES_AREAS = { 'TI': 'TI (manutenção e suporte)', 'Coordenação': 'Coordenação (licitações e contratos)' };
+  $('btnChamado').onclick = function () { fecharMenu(); fecharCascata(); janelaNovoChamado('TI'); };
+  function janelaNovoChamado(areaPadrao) {
     const areas = estado.ctx.areasChamado || ['TI'];
+    const padrao = typeof areaPadrao === 'string' && areas.indexOf(areaPadrao) > -1 ? areaPadrao : areas[0];
     const h = '<div class="grade">' +
-      '<div><label>Para qual área? *</label><select id="chArea">' + opcoes(areas, areas[0]) + '</select></div>' +
+      '<div><label>Para qual área? *</label><select id="chArea">' + areas.map(function (a) {
+        return '<option value="' + esc(a) + '"' + (a === padrao ? ' selected' : '') + '>' + esc(NOMES_AREAS[a] || a) + '</option>'; }).join('') + '</select></div>' +
       '<div><label>Prioridade</label><select id="chPrior">' + opcoes(['Baixa', 'Média', 'Alta'], 'Média') + '</select>' +
       '<div class="dica">Alta: resposta em 1 dia útil. Média: 3. Baixa: 5.</div></div>' +
       '<div class="inteira"><label>Título *</label><input id="chTit" maxlength="120" placeholder="Ex.: Impressora do 2º andar não imprime"></div>' +
@@ -492,7 +499,8 @@
       if (!d.titulo.trim()) { aviso('Dê um título ao chamado.', true); return; }
       this.disabled = true;
       chamar('appAbrirChamado', S(), d).then(function (r) {
-        fecharJanela(); aviso('Chamado #' + ('000' + r.numero).slice(-4) + ' aberto. Previsão: ' + r.prazo + '.'); carregarAba();
+        fecharJanela(); aviso('Chamado #' + ('000' + r.numero).slice(-4) + ' aberto. Acompanhe em Meus chamados. Previsão: ' + r.prazo + '.');
+        if (estado.aba === 'meuschamados' || estado.aba === 'chamados') carregarAba();
       }).catch(function (e) { $('chAbrir').disabled = false; aviso(msgErro(e), true); });
     };
   }
