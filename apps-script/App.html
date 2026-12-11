@@ -133,7 +133,7 @@
   /* ---------- telas de entrada ---------- */
   function limparTopo() {
     fecharJanela(); limparGraficos();
-    $('abas').innerHTML = ''; $('simular').hidden = true; $('usuario').hidden = true; fecharMenu();
+    fecharCascata(); $('abas').innerHTML = ''; $('simular').hidden = true; $('usuario').hidden = true; fecharMenu();
     clearInterval(estado.vigia);
     estado.sim = null; estado.aba = null;
   }
@@ -235,6 +235,7 @@
   function fecharMenu() { $('menuUsuario').hidden = true; $('usuarioBtn').setAttribute('aria-expanded', 'false'); }
   $('usuarioBtn').onclick = function (e) {
     e.stopPropagation();
+    fecharCascata();
     const abrir = $('menuUsuario').hidden;
     $('menuUsuario').hidden = !abrir;
     this.setAttribute('aria-expanded', String(abrir));
@@ -253,8 +254,7 @@
         const antes = estado.ultimoNovos || 0;
         estado.ctx.contadores = { chamadosNovos: c.chamadosNovos };
         estado.ultimoNovos = c.chamadosNovos;
-        const botao = document.querySelector('[data-aba="chamados"]');
-        if (botao) botao.innerHTML = 'Chamados' + (c.chamadosNovos ? ' <span class="contador">' + c.chamadosNovos + '</span>' : '');
+        if (!$('cascata')) desenharAbas(true); // atualiza só o contador, sem recarregar a tela
         document.title = (c.chamadosNovos ? '(' + c.chamadosNovos + ') ' : '') + 'Controle de Prazos';
         if (c.chamadosNovos > antes) {
           aviso('🔔 Chegou chamado novo: ' + c.ultimo);
@@ -297,24 +297,87 @@
   const NOMES_ABAS = { chamados: 'Chamados', meuschamados: 'Meus chamados', ti: 'Área de TI', meupainel: 'Meu painel', minhas: 'Minhas demandas', painel: 'Painel do coordenador', calendario: 'Calendário', contratos: 'Contratos e certidões',
     rh: 'RH', pedidos: 'Meus pedidos ao RH', acessos: 'Acessos' };
 
-  function desenharAbas() {
+  /** Para quem vê tudo (Coordenador e TI), as abas ficam agrupadas em menus ("cascata"). */
+  const GRUPOS_ABAS = [
+    { nome: 'Painéis', abas: ['painel', 'meupainel'] },
+    { nome: 'Demandas', abas: ['minhas', 'calendario'] },
+    { nome: 'Chamados', abas: ['chamados', 'meuschamados'] },
+    { nome: 'Contratos e certidões', abas: ['contratos'] },
+    { nome: 'Pessoas', abas: ['rh', 'pedidos'] },
+    { nome: 'Administração', abas: ['acessos', 'ti'] }
+  ];
+  const NOMES_NO_MENU = { painel: 'Painel do coordenador', meupainel: 'Meu painel', minhas: 'Minhas demandas', calendario: 'Calendário',
+    chamados: 'Painel de chamados', meuschamados: 'Meus chamados', rh: 'RH: colaboradores e férias', pedidos: 'Meus pedidos ao RH',
+    acessos: 'Acessos', ti: 'Área de TI' };
+
+  function usaCascata() { const p = estado.ctx.usuario.perfil; return p === 'Coordenador' || p === 'TI'; }
+  function contadorDe(a) { return a === 'chamados' ? ((estado.ctx.contadores || {}).chamadosNovos || 0) : 0; }
+  function selo(n) { return n ? ' <span class="contador" title="Chamados novos">' + n + '</span>' : ''; }
+
+  function desenharAbas(semCarregar) {
     const abas = estado.ctx.abas;
+    fecharCascata();
     if (!abas.length) {
       $('abas').innerHTML = '';
       $('conteudo').innerHTML = '<div class="vazio">Seu perfil ainda não tem telas. Fale com o coordenador.</div>';
       return;
     }
     if (abas.indexOf(estado.aba) === -1) estado.aba = abas[0];
-    $('abas').innerHTML = abas.map(function (a) {
-      const n = a === 'chamados' ? (estado.ctx.contadores || {}).chamadosNovos : 0;
-      return '<button data-aba="' + a + '" class="' + (a === estado.aba ? 'ativa' : '') + '">' + NOMES_ABAS[a] +
-        (n ? ' <span class="contador" title="Chamados novos">' + n + '</span>' : '') + '</button>';
-    }).join('');
-    Array.prototype.forEach.call($('abas').querySelectorAll('button'), function (b) {
+    let h = '';
+    if (usaCascata()) {
+      GRUPOS_ABAS.forEach(function (g, gi) {
+        const visiveis = g.abas.filter(function (a) { return abas.indexOf(a) > -1; });
+        if (!visiveis.length) return;
+        const n = visiveis.reduce(function (t, a) { return t + contadorDe(a); }, 0);
+        const ativa = visiveis.indexOf(estado.aba) > -1;
+        if (visiveis.length === 1) {
+          h += '<button data-aba="' + visiveis[0] + '" class="' + (ativa ? 'ativa' : '') + '">' + esc(g.nome) + selo(n) + '</button>';
+        } else {
+          h += '<button data-grupo="' + gi + '" class="grupo' + (ativa ? ' ativa' : '') + '" aria-haspopup="true">' + esc(g.nome) +
+            (ativa ? '<span class="sub">: ' + esc(NOMES_ABAS[estado.aba]) + '</span>' : '') + selo(n) + ' <span class="seta">▾</span></button>';
+        }
+      });
+    } else {
+      h = abas.map(function (a) {
+        return '<button data-aba="' + a + '" class="' + (a === estado.aba ? 'ativa' : '') + '">' + NOMES_ABAS[a] + selo(contadorDe(a)) + '</button>';
+      }).join('');
+    }
+    $('abas').innerHTML = h;
+    Array.prototype.forEach.call($('abas').querySelectorAll('[data-aba]'), function (b) {
       b.onclick = function () { estado.aba = b.getAttribute('data-aba'); desenharAbas(); };
     });
-    carregarAba();
+    Array.prototype.forEach.call($('abas').querySelectorAll('[data-grupo]'), function (b) {
+      b.onclick = function (e) { e.stopPropagation(); fecharMenu(); abrirCascata(b, GRUPOS_ABAS[Number(b.getAttribute('data-grupo'))]); };
+    });
+    if (!semCarregar) carregarAba();
   }
+
+  /** O menu do grupo fica "por cima" da página (a barra de abas rola na horizontal e cortaria o menu). */
+  function abrirCascata(botao, grupo) {
+    const aberto = $('cascata');
+    if (aberto && aberto.getAttribute('data-de') === grupo.nome) { fecharCascata(); return; }
+    fecharCascata();
+    const r = botao.getBoundingClientRect();
+    const m = document.createElement('div');
+    m.id = 'cascata'; m.className = 'menu cascata'; m.setAttribute('data-de', grupo.nome);
+    m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 240)) + 'px';
+    m.style.top = (r.bottom + 4) + 'px';
+    m.innerHTML = grupo.abas.filter(function (a) { return estado.ctx.abas.indexOf(a) > -1; }).map(function (a) {
+      return '<button data-ir="' + a + '" class="' + (a === estado.aba ? 'atual' : '') + '">' + esc(NOMES_NO_MENU[a]) + selo(contadorDe(a)) + '</button>';
+    }).join('');
+    document.body.appendChild(m);
+    botao.setAttribute('aria-expanded', 'true');
+    Array.prototype.forEach.call(m.querySelectorAll('[data-ir]'), function (b) {
+      b.onclick = function () { estado.aba = b.getAttribute('data-ir'); desenharAbas(); };
+    });
+  }
+  function fecharCascata() {
+    const m = $('cascata'); if (m) m.remove();
+    Array.prototype.forEach.call(document.querySelectorAll('[data-grupo]'), function (b) { b.setAttribute('aria-expanded', 'false'); });
+  }
+  document.addEventListener('click', function (e) { if ($('cascata') && !$('cascata').contains(e.target)) fecharCascata(); });
+  window.addEventListener('resize', fecharCascata);
+  window.addEventListener('scroll', fecharCascata, true);
 
   function carregarAba() {
     limparGraficos();
