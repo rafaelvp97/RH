@@ -16,11 +16,25 @@
     return String(s === null || s === undefined ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
+  /** Chamadas que gravam algo: enquanto rodam, não deixa trocar de tela. */
+  const GRAVA = /^app(Atualizar|Nova|Novo|Salvar|Comentar|Anexar|Assumir|Abrir|Decidir|Solicitar|Informar|Cancelar|Ativar|Remover|Enviar|Senha|Desconectar|Desbloquear|Ferramenta|Arquivar|Trocar|Definir)/;
+  function ocupado() {
+    if (!estado.salvando) return false;
+    aviso('Aguarde: o sistema está salvando. Não troque de tela até terminar.', true);
+    return true;
+  }
+  window.addEventListener('beforeunload', function (e) { if (estado.salvando) { e.preventDefault(); e.returnValue = ''; } });
+
   /** Sessão + simulação, enviadas em toda chamada ao servidor. */
   function S() { return { t: estado.token, sim: estado.sim }; }
   function chamar(fn) {
     const args = Array.prototype.slice.call(arguments, 1);
-    return new Promise(function (ok, falha) {
+    const grava = GRAVA.test(fn);
+    if (grava) estado.salvando = (estado.salvando || 0) + 1;
+    const fim = function () { if (grava) estado.salvando = Math.max(0, (estado.salvando || 1) - 1); };
+    return new Promise(function (ok0, falha0) {
+      const ok = function (r) { fim(); ok0(r); };
+      const falha = function (e) { fim(); falha0(e); };
       google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) {
         const m = msgErro(e);
         if (/^LOGIN:/.test(m)) { esquecerToken(); mostrarLogin(m.replace(/^LOGIN:\s*/, '')); }
@@ -250,7 +264,7 @@
   };
   document.addEventListener('click', function (e) { if (!$('usuario').contains(e.target)) fecharMenu(); });
   $('mPlanilha').addEventListener('click', fecharMenu);
-  $('mPedidos').onclick = function () { fecharMenu(); estado.aba = 'pedidos'; desenharAbas(); };
+  $('mPedidos').onclick = function () { fecharMenu(); if (ocupado()) return; estado.aba = 'pedidos'; desenharAbas(); };
 
   /** A cada minuto confere se chegou chamado novo e atualiza o contador da aba. */
   function vigiarChamados() {
@@ -277,6 +291,7 @@
   }
 
   $('btnSair').onclick = function () {
+    if (ocupado()) return;
     const ctx = S();
     esquecerToken();
     chamar('appSair', ctx).catch(function () {});
@@ -285,11 +300,16 @@
 
   function atualizarNomesSimulacao() {
     const s = estado.ctx.simulacao;
-    $('simNome').innerHTML = opcoes(s.equipe, estado.sim && estado.sim.nome, $('simPerfil').value ? 'Escolha a pessoa…' : '—');
-    $('simNome').disabled = !$('simPerfil').value;
+    const perfil = $('simPerfil').value;
+    const lista = s.equipe.filter(function (p) { return perfil && p.perfis.indexOf(perfil) > -1; });
+    const atual = estado.sim && estado.sim.perfil === perfil ? estado.sim.nome : '';
+    $('simNome').innerHTML = '<option value="">' + (!perfil ? '—' : lista.length ? 'Escolha a pessoa…' : 'Ninguém com esse perfil') + '</option>' +
+      lista.map(function (p) { return '<option value="' + esc(p.nome) + '"' + (p.nome === atual ? ' selected' : '') + '>' + esc(p.nome) + (p.setor ? ' · ' + esc(p.setor) : '') + '</option>'; }).join('');
+    $('simNome').disabled = !perfil;
   }
   $('simPerfil').onchange = atualizarNomesSimulacao;
   $('simAplicar').onclick = function () {
+    if (ocupado()) return;
     const p = $('simPerfil').value;
     if (p && !$('simNome').value) {
       aviso('Escolha a pessoa para ver como ' + p + '. Sem uma pessoa não dá para ver as demandas, chamados e pedidos dela.', true);
@@ -370,10 +390,10 @@
     }
     $('abas').innerHTML = h;
     Array.prototype.forEach.call($('abas').querySelectorAll('[data-aba]'), function (b) {
-      b.onclick = function () { estado.aba = b.getAttribute('data-aba'); desenharAbas(); };
+      b.onclick = function () { if (ocupado()) return; estado.aba = b.getAttribute('data-aba'); desenharAbas(); };
     });
     Array.prototype.forEach.call($('abas').querySelectorAll('[data-grupo]'), function (b) {
-      b.onclick = function (e) { e.stopPropagation(); fecharMenu(); abrirCascata(b, GRUPOS_ABAS[Number(b.getAttribute('data-grupo'))]); };
+      b.onclick = function (e) { e.stopPropagation(); fecharMenu(); if (ocupado()) return; abrirCascata(b, GRUPOS_ABAS[Number(b.getAttribute('data-grupo'))]); };
     });
     if (!semCarregar) carregarAba();
   }
@@ -394,7 +414,7 @@
     document.body.appendChild(m);
     botao.setAttribute('aria-expanded', 'true');
     Array.prototype.forEach.call(m.querySelectorAll('[data-ir]'), function (b) {
-      b.onclick = function () { estado.aba = b.getAttribute('data-ir'); desenharAbas(); };
+      b.onclick = function () { if (ocupado()) return; estado.aba = b.getAttribute('data-ir'); desenharAbas(); };
     });
   }
   function fecharCascata() {
@@ -702,7 +722,7 @@
       '<div class="meta">' + esc(it.area) + ' · aberto em ' + esc(dataBR(it.recebido)) + ' · toque para ver ou comentar</div></div>';
   }
   const NOMES_AREAS = { 'TI': 'TI (manutenção e suporte)', 'Coordenação': 'Coordenação (licitações e contratos)' };
-  $('btnChamado').onclick = function () { fecharMenu(); fecharCascata(); janelaNovoChamado('TI'); };
+  $('btnChamado').onclick = function () { fecharMenu(); fecharCascata(); if (ocupado()) return; janelaNovoChamado('TI'); };
   function janelaNovoChamado(areaPadrao) {
     const areas = estado.ctx.areasChamado || ['TI'];
     const padrao = typeof areaPadrao === 'string' && areas.indexOf(areaPadrao) > -1 ? areaPadrao : areas[0];
@@ -1718,15 +1738,18 @@
       '<b>Colaborador</b>: Meu painel, Minhas demandas, Calendário e Pedidos ao RH.<br>' +
       'Só entra no app quem estiver com o acesso <b>Ativo</b>. Ao ativar, a pessoa recebe um e-mail com o link.<br>' +
       'Coordenador (Configurações): ' + esc(d.coordenador || '-') + ' · TI (Configurações): ' + esc(d.manutencao || '-') + '</div>';
+    let setorAtual = null;
     h += '<div class="rolagem" style="margin-top:12px"><table><tr><th>Nome</th><th>E-mail</th><th>Função</th><th>Perfil</th><th>Demandas abertas</th><th>Acesso</th></tr>' +
       d.equipe.map(function (p) {
-        return '<tr class="clicavel" data-ac="' + p.linha + '"><td><b>' + esc(p.nome) + '</b></td><td>' + esc(p.email) + '</td><td>' + esc(p.funcao) + '</td><td>' + esc(p.perfil) +
+        const cab = p.setor !== setorAtual ? '<tr class="setor-cab"><td colspan="6">' + esc(p.setor || 'Sem setor') + '</td></tr>' : '';
+        setorAtual = p.setor;
+        return cab + '<tr class="clicavel" data-ac="' + p.linha + '"><td><b>' + esc(p.nome) + '</b></td><td>' + esc(p.email) + '</td><td>' + esc(p.funcao) + '</td><td>' + esc(p.perfil) +
           '</td><td>' + p.abertas + '</td><td><button class="btn fino ' + (p.ativo ? 'claro' : '') + ' alternar" data-alt="' + p.linha + '">' + (p.ativo ? '✓ Ativo · desativar' : 'Ativar acesso') + '</button></td></tr>';
       }).join('') + '</table></div>';
     $('conteudo').innerHTML = h;
     const mapa = {}; d.equipe.forEach(function (p) { mapa[p.linha] = p; });
     Array.prototype.forEach.call(document.querySelectorAll('[data-ac]'), function (tr) {
-      tr.onclick = function () { janelaAcesso(mapa[tr.getAttribute('data-ac')], d.perfisPermitidos); };
+      tr.onclick = function () { janelaAcesso(mapa[tr.getAttribute('data-ac')], d.perfisPermitidos, d.setores); };
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-alt]'), function (b) {
       b.onclick = function (e) {
@@ -1738,15 +1761,19 @@
         }).catch(function (er) { b.disabled = false; aviso(msgErro(er), true); });
       };
     });
-    $('novoAc').onclick = function () { janelaAcesso(null, d.perfisPermitidos); };
+    $('novoAc').onclick = function () { janelaAcesso(null, d.perfisPermitidos, d.setores); };
   }
 
-  function janelaAcesso(p, perfis) {
+  function janelaAcesso(p, perfis, setores) {
     const v = p || {};
+    const DESC_PERFIL = { 'Colaborador': 'Colaborador (estagiários e equipe em geral)', 'RH': 'RH (licitações, contratos e RH)', 'Coordenador': 'Coordenador (controle geral)', 'TI': 'TI (suporte e manutenção)' };
     let h = '<div class="grade">' + campoTxt('acNome', 'Nome *', v.nome, 'text', 'É o nome que aparece como responsável nas demandas.') +
       campoTxt('acEmail', 'E-mail *', v.email, 'email', 'O e-mail da empresa com que a pessoa entra no app.') +
-      campoTxt('acFunc', 'Função', v.funcao) +
-      '<div><label>Perfil no app</label><select id="acPerf">' + opcoes(perfis, v.perfil || 'Colaborador') + '</select></div>' +
+      campoTxt('acFunc', 'Função / cargo', v.funcao) +
+      '<div><label>Setor *</label><input id="acSetor" list="listaSetores" value="' + esc(v.setor || '') + '" placeholder="Escolha ou digite"><datalist id="listaSetores">' +
+      (setores || []).map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist></div>' +
+      '<div><label>Perfil no app *</label><select id="acPerf"><option value="">Escolha o perfil…</option>' +
+      perfis.map(function (x) { return '<option value="' + esc(x) + '"' + (x === v.perfil ? ' selected' : '') + '>' + esc(DESC_PERFIL[x] || x) + '</option>'; }).join('') + '</select></div>' +
       '<div><label>Acesso ao app</label><select id="acAtivo"><option value="1"' + (v.ativo ? ' selected' : '') + '>Ativo (pode entrar)</option>' +
       '<option value="0"' + (!v.ativo ? ' selected' : '') + '>Inativo (não entra)</option></select></div></div>' +
       '<div class="dica">Colaborador: Meu painel, Minhas demandas, Calendário e Pedidos ao RH. RH: também colaboradores e prazos de pessoal. Coordenador: controle geral. TI: acesso total, Área de TI e chamados.</div>' +
@@ -1756,7 +1783,13 @@
     $('acCanc').onclick = fecharJanela;
     $('acSalvar').onclick = function () {
       const d = { nome: $('acNome').value, email: $('acEmail').value, funcao: $('acFunc').value, perfil: $('acPerf').value,
-        ativo: $('acAtivo').value === '1', nomeOriginal: p ? p.nome : '' };
+        setor: $('acSetor').value, ativo: $('acAtivo').value === '1', nomeOriginal: p ? p.nome : '' };
+      const falta = !d.nome.trim() ? 'acNome' : !d.email.trim() ? 'acEmail' : !d.setor.trim() ? 'acSetor' : !d.perfil ? 'acPerf' : '';
+      if (falta) {
+        aviso({ acNome: 'Informe o nome.', acEmail: 'Informe o e-mail.', acSetor: 'Informe o setor.', acPerf: 'Escolha o perfil: Colaborador, RH, Coordenador ou TI.' }[falta], true);
+        $(falta).focus(); $(falta).classList.add('campo-erro'); setTimeout(function () { $(falta).classList.remove('campo-erro'); }, 2500);
+        return;
+      }
       this.disabled = true;
       chamar('appSalvarAcesso', S(), p ? p.linha : '', d).then(function () { fecharJanela(); aviso('Acesso salvo.'); carregarAba(); })
         .catch(function (e) { $('acSalvar').disabled = false; aviso(msgErro(e), true); });

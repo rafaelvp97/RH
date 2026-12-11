@@ -242,16 +242,23 @@ function appAcessos(simular) {
   lerPrazosApp_().forEach(function (it) { if (it.aberto && it.responsavel) abertas[it.responsavel] = (abertas[it.responsavel] || 0) + 1; });
   const lista = [];
   if (aba.getLastRow() >= 2) {
-    aba.getRange(2, 1, aba.getLastRow() - 1, 5).getValues().forEach(function (r, i) {
+    aba.getRange(2, 1, aba.getLastRow() - 1, 6).getValues().forEach(function (r, i) {
       if (!String(r[0]).trim()) return;
       lista.push({ linha: i + 2, nome: String(r[0]).trim(), email: String(r[1] || ''), funcao: String(r[2] || ''),
                    perfil: perfilNormal_(r[3]), ativo: String(r[4] || '').trim() === 'Ativo', abertas: abertas[String(r[0]).trim()] || 0,
+                   setor: String(r[5] || '').trim(),
                    temSenha: temSenha_(String(r[1] || '').trim()) });
     });
   }
   const cfg = lerConfig_();
+  const setores = {};
+  lista.forEach(function (p) { if (p.setor) setores[p.setor] = true; });
+  const abaP = planilha_().getSheetByName('Pessoas');
+  if (abaP && abaP.getLastRow() >= 2) abaP.getRange(2, 4, abaP.getLastRow() - 1, 1).getValues().forEach(function (r) { if (String(r[0]).trim()) setores[String(r[0]).trim()] = true; });
+  lista.sort(function (a, b) { return (a.setor || 'zzz').localeCompare(b.setor || 'zzz') || a.nome.localeCompare(b.nome); });
   return {
     equipe: lista,
+    setores: Object.keys(setores).sort(),
     perfisPermitidos: ehSuporte_(u.perfil) ? PERFIS_APP : PERFIS_APP.filter(function (p) { return !ehSuporte_(p); }),
     coordenador: cfg.coordenador, manutencao: cfg.emailManutencao
   };
@@ -264,9 +271,12 @@ function appSalvarAcesso(simular, linha, dados) {
   const d = dados || {};
   const nome = String(d.nome || '').trim();
   const email = String(d.email || '').trim().toLowerCase();
-  const perfil = perfilNormal_(d.perfil);
+  if (PERFIS_APP.indexOf(d.perfil) === -1) throw new Error('Escolha o perfil da pessoa (Colaborador, RH, Coordenador ou TI).');
+  const perfil = d.perfil;
+  const setor = String(d.setor || '').trim().slice(0, 60);
   if (!nome) throw new Error('Informe o nome.');
   if (!emailValido_(email)) throw new Error('Informe um e-mail válido.');
+  if (!setor) throw new Error('Informe o setor da pessoa.');
   if (ehSuporte_(perfil) && !ehSuporte_(u.perfil)) throw new Error('Só a TI pode dar o perfil TI.');
 
   const trava = LockService.getDocumentLock();
@@ -291,7 +301,7 @@ function appSalvarAcesso(simular, linha, dados) {
     }
     const ativo = d.ativo === true;
     if (antes && antes.email.toLowerCase() === u.email.toLowerCase() && !ativo && !u.simulando) throw new Error('Você não pode desativar o seu próprio acesso.');
-    aba.getRange(linha, 1, 1, 5).setValues([[nome, email, String(d.funcao || '').trim(), perfil, ativo ? 'Ativo' : 'Inativo']]);
+    aba.getRange(linha, 1, 1, 6).setValues([[nome, email, String(d.funcao || '').trim(), perfil, ativo ? 'Ativo' : 'Inativo', setor]]);
     historicoApp_('Equipe', nome, antes ? 'Acesso alterado' : 'Novo acesso',
       antes ? antes.email + ' / ' + antes.perfil + ' / ' + (antes.ativo ? 'Ativo' : 'Inativo') : '', email + ' / ' + perfil + ' / ' + (ativo ? 'Ativo' : 'Inativo'), u);
     if (antes && antes.email.toLowerCase() !== email) apagarSenha_(antes.email); // e-mail trocado: a senha antiga deixa de valer
@@ -308,7 +318,7 @@ function appAtivarAcesso(simular, linha, nomeConferido, ativo) {
   exigir_(u, 'acessos');
   const p = appAcessos(simular).equipe.filter(function (x) { return x.linha === Number(linha); })[0];
   if (!p || p.nome !== String(nomeConferido)) throw new Error('Esta pessoa mudou na planilha. Atualize a tela.');
-  return appSalvarAcesso(simular, p.linha, { nome: p.nome, email: p.email, funcao: p.funcao, perfil: p.perfil, ativo: ativo === true, nomeOriginal: p.nome });
+  return appSalvarAcesso(simular, p.linha, { nome: p.nome, email: p.email, funcao: p.funcao, perfil: p.perfil, setor: p.setor || 'Sem setor', ativo: ativo === true, nomeOriginal: p.nome });
 }
 
 /** Avisa a pessoa que a conta dela foi ativada: link para criar a senha ou, se já tem, link do app. */

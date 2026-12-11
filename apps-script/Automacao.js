@@ -847,7 +847,7 @@ const ABAS_AUDITADAS = {
   'Pessoas': { colunas: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14], chave: function (l) { return 'Matrícula ' + l.valores[0] + ' - ' + l.valores[1]; } },
   'Afastamentos': { colunas: [1, 3, 4, 5, 6, 7], chave: function (l) { return 'Matrícula ' + l.valores[0] + ' - ' + l.valores[1]; } },
   'Capacitação': { colunas: [1, 3, 4, 5, 6, 7], chave: function (l) { return 'Matrícula ' + l.valores[0] + ' - ' + l.valores[1]; } },
-  'Equipe': { colunas: [1, 2, 3, 4, 5], chave: function (l) { return 'Linha ' + l.linha + ' - ' + l.valores[0]; } },
+  'Equipe': { colunas: [1, 2, 3, 4, 5, 6], chave: function (l) { return 'Linha ' + l.linha + ' - ' + l.valores[0]; } },
   'Configurações': { colunas: [2], chave: function (l) { return String(l.valores[0]); } },
   'Tarefas recorrentes': { colunas: [1, 2, 3, 4, 5, 6, 7, 8, 9], chave: function (l) { return String(l.valores[0]).slice(0, 60); } },
   'Tipos de pedido': { colunas: [1, 2, 3, 4, 5], chave: function (l) { return String(l.valores[0]); } },

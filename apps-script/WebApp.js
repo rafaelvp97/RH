@@ -51,11 +51,11 @@ function abrirAppWeb() {
 function lerEquipeApp_() {
   const aba = planilha_().getSheetByName('Equipe');
   if (!aba || aba.getLastRow() < 2) return [];
-  return aba.getRange(2, 1, aba.getLastRow() - 1, 5).getValues()
+  return aba.getRange(2, 1, aba.getLastRow() - 1, 6).getValues()
     .filter(function (r) { return String(r[0]).trim(); })
     .map(function (r) {
       return { nome: String(r[0]).trim(), email: String(r[1] || '').trim().toLowerCase(),
-               perfil: perfilNormal_(r[3]), ativo: String(r[4] || '').trim() === 'Ativo' };
+               perfil: perfilNormal_(r[3]), ativo: String(r[4] || '').trim() === 'Ativo', setor: String(r[5] || '').trim() };
     });
 }
 
@@ -180,7 +180,13 @@ function appContexto(simular) {
   return {
     usuario: u,
     abas: abas,
-    simulacao: ehManut ? { equipe: lerEquipeApp_().map(function (p) { return p.nome; }) } : null,
+    simulacao: ehManut ? { equipe: (function () {
+      // No "Ver como", cada perfil mostra só as pessoas daquele perfil (coordenador inclui o e-mail de Configurações)
+      const coord = String(lerConfig_().coordenador).toLowerCase();
+      return lerEquipeApp_().filter(function (p) { return p.ativo; }).map(function (p) {
+        return { nome: p.nome, setor: p.setor, perfis: [p.perfil].concat(p.email === coord && p.perfil !== 'Coordenador' ? ['Coordenador'] : []) };
+      });
+    })() } : null,
     contadores: { chamadosNovos: novos, aprovacoes: aprova ? contarAprovacoes_(u) : 0 },
     areasChamado: Object.keys(AREAS_CHAMADO),
     trocarSenha: senhaTemporaria_(u.email),

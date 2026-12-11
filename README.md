@@ -26,6 +26,10 @@ Cada commit na branch `main` que mexe na pasta `apps-script/` publica o código 
 
 Quem usa o app está na aba **Equipe**: coluna **Perfil no app** e coluna **Acesso ao app** (Ativo/Inativo). Só entra quem está **Ativo**; o coordenador ativa pela aba Acessos do app e a pessoa recebe o link por e-mail.
 
+Ao cadastrar alguém em Acessos, **perfil e setor são obrigatórios** (coluna F **Setor** da Equipe); a tabela de Acessos aparece agrupada por setor. Regra da empresa: licitações, contratos e RH usam o perfil **RH**; estagiários usam **Colaborador**; coordenadores são Rafael (pelo e-mail de Configurações B2) e Rennan.
+
+No **Ver como** (só TI), a lista de pessoas mostra apenas quem tem o perfil escolhido. Enquanto o app está salvando algo, não dá para trocar de tela, sair ou fechar a página sem aviso.
+
 | Perfil | Vê |
 |---|---|
 | Coordenador | Controle geral: painel com gráficos, todas as demandas, calendário, contratos e certidões, RH e acessos. O e-mail do coordenador em Configurações já vira Coordenador |
