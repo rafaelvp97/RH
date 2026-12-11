@@ -334,8 +334,9 @@
         if (visiveis.length === 1) {
           h += '<button data-aba="' + visiveis[0] + '" class="' + (ativa ? 'ativa' : '') + '">' + esc(g.nome) + selo(n) + '</button>';
         } else {
-          h += '<button data-grupo="' + gi + '" class="grupo' + (ativa ? ' ativa' : '') + '" aria-haspopup="true">' + esc(g.nome) +
-            (ativa ? '<span class="sub">: ' + esc(NOMES_ABAS[estado.aba]) + '</span>' : '') + selo(n) + ' <span class="seta">▾</span></button>';
+          // Grupo aberto mostra só o nome da tela atual (ex.: "Minhas demandas"); os outros mostram o nome do grupo
+          h += '<button data-grupo="' + gi + '" class="grupo' + (ativa ? ' ativa' : '') + '" aria-haspopup="true">' +
+            esc(ativa ? NOMES_ABAS[estado.aba] : g.nome) + selo(n) + ' <span class="seta">▾</span></button>';
         }
       });
     } else {
