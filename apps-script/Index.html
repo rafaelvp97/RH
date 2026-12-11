@@ -9,7 +9,18 @@
 <body>
   <header class="topo">
     <div class="marca">Controle de Prazos</div>
-    <div class="quem"><span id="quem">Carregando…</span> <button class="sair" id="btnSenha" hidden>Trocar senha</button><button class="sair" id="btnSair" hidden>Sair</button></div>
+    <div class="usuario" id="usuario" hidden>
+      <button class="usuario-btn" id="usuarioBtn" aria-haspopup="true" aria-expanded="false">
+        <span class="avatar" id="avatar"></span>
+        <span class="usuario-txt"><b id="uNome"></b><small id="uPerfil"></small></span>
+        <span class="seta">▾</span>
+      </button>
+      <div class="menu" id="menuUsuario" hidden>
+        <a id="mPlanilha" href="#" target="_blank" hidden>📄 Abrir a planilha</a>
+        <button id="btnSenha" type="button">🔑 Trocar senha</button>
+        <button id="btnSair" type="button" class="perigo">↪ Sair</button>
+      </div>
+    </div>
   </header>
 
   <div class="simular" id="simular" hidden>

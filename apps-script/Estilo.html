@@ -11,7 +11,22 @@
 
   .topo { background: var(--navy); color: #fff; display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; gap: 12px; flex-wrap: wrap; }
   .marca { font-size: 18px; font-weight: bold; }
-  .quem { font-size: 13px; opacity: .9; }
+  .usuario { position: relative; }
+  .usuario-btn { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18);
+                 color: #fff; border-radius: 30px; padding: 4px 12px 4px 4px; cursor: pointer; font: inherit; }
+  .usuario-btn:hover { background: rgba(255,255,255,.16); }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; background: #fff; color: var(--navy); display: flex; align-items: center; justify-content: center;
+            font-weight: bold; font-size: 13px; }
+  .usuario-txt { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; text-align: left; }
+  .usuario-txt b { font-size: 13px; }
+  .usuario-txt small { font-size: 11px; opacity: .8; }
+  .seta { font-size: 11px; opacity: .8; }
+  .menu { position: absolute; right: 0; top: calc(100% + 6px); background: #fff; border: 1px solid var(--linha); border-radius: 10px;
+          box-shadow: 0 8px 24px rgba(15,25,45,.18); min-width: 200px; padding: 6px; z-index: 30; }
+  .menu a, .menu button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 10px 12px; border-radius: 6px;
+                          color: var(--texto); font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; }
+  .menu a:hover, .menu button:hover { background: #f4f6fa; }
+  .menu .perigo { color: var(--vermelho); border-top: 1px solid var(--linha); border-radius: 0 0 6px 6px; margin-top: 4px; }
 
   .simular select { width: auto; min-width: 200px; padding: 6px 8px; }
   .contador { display: inline-block; min-width: 20px; padding: 1px 6px; border-radius: 10px; background: var(--vermelho); color: #fff; font-size: 11px; font-weight: bold; text-align: center; }
@@ -22,8 +37,6 @@
   .quadro .cartao { grid-template-columns: 1fr; }
   .acoes-ti { display: flex; gap: 4px; flex-wrap: wrap; }
   .senha-temp { font-family: monospace; font-size: 26px; letter-spacing: 2px; text-align: center; background: #f4f6fa; border: 2px dashed var(--navy); border-radius: 8px; padding: 14px; margin: 14px 0; user-select: all; }
-  .sair { margin-left: 10px; background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.6); border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: 12px; }
-  .sair:hover { background: rgba(255,255,255,.12); }
   .entrada { max-width: 400px; margin: 40px auto; background: #fff; border: 1px solid var(--linha); border-radius: 12px; padding: 26px 26px 20px; }
   .entrada h1 { margin-bottom: 4px; }
   .entrada .btn.largo { width: 100%; margin-top: 16px; padding: 12px; }
@@ -145,6 +158,8 @@
   .ev-texto { color: var(--texto); line-height: 1.45; margin-bottom: 4px; }
 
   @media (max-width: 640px) {
+    .usuario-txt { display: none; }
+    .usuario-btn { padding: 4px; }
     .quadro { grid-template-columns: 1fr; }
     .graficos { grid-template-columns: 1fr; }
     .cal-dia { min-height: 54px; }

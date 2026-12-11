@@ -8,9 +8,9 @@
  * Referência: TK|área|número|e-mail de quem abriu
  */
 
-/** Área -> perfis que atendem. TI e Manutenção atendem todas; o Coordenador vê todas (controle geral). */
+/** Área -> perfis que atendem. A TI atende todas; o Coordenador vê todas (controle geral). */
 const AREAS_CHAMADO = {
-  'TI': ['TI', 'Manutenção'],
+  'TI': ['TI'],
   'Coordenação': ['Coordenador']
 };
 const TIPO_CHAMADO = 'Chamado';

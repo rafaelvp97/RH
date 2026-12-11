@@ -267,7 +267,7 @@ function appSalvarAcesso(simular, linha, dados) {
   const perfil = perfilNormal_(d.perfil);
   if (!nome) throw new Error('Informe o nome.');
   if (!emailValido_(email)) throw new Error('Informe um e-mail válido.');
-  if (ehSuporte_(perfil) && !ehSuporte_(u.perfil)) throw new Error('Só a TI pode dar os perfis TI e Manutenção.');
+  if (ehSuporte_(perfil) && !ehSuporte_(u.perfil)) throw new Error('Só a TI pode dar o perfil TI.');
 
   const trava = LockService.getDocumentLock();
   trava.waitLock(20000);

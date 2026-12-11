@@ -101,10 +101,13 @@
     chamar('appContexto', S()).then(function (ctx) {
       estado.ctx = ctx;
       const u = ctx.usuario;
-      $('quem').innerHTML = esc(u.nome || u.email) + ' · <b>' + esc(u.perfil) + '</b>' +
-        (u.simulando ? ' (simulação)' : '') +
-        (ctx.linkPlanilha ? ' · <a style="color:#fff" href="' + esc(ctx.linkPlanilha) + '" target="_blank">planilha</a>' : '');
-      $('btnSair').hidden = false; $('btnSenha').hidden = false;
+      const nome = u.nome || u.email;
+      $('uNome').textContent = nome;
+      $('uPerfil').textContent = u.perfil + (u.simulando ? ' · simulação' : '');
+      $('avatar').textContent = nome.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(function (p) { return p.charAt(0).toUpperCase(); }).join('');
+      $('mPlanilha').hidden = !ctx.linkPlanilha;
+      if (ctx.linkPlanilha) $('mPlanilha').href = ctx.linkPlanilha;
+      $('usuario').hidden = false;
       if (ctx.simulacao) {
         $('simular').hidden = false;
         $('simMeu').textContent = 'Meu perfil (' + u.perfilReal + ')';
@@ -122,7 +125,7 @@
     }).catch(function (e) {
       if (/^LOGIN:/.test(msgErro(e))) return; // a tela de login já apareceu
       $('abas').innerHTML = '';
-      $('quem').textContent = '';
+      $('usuario').hidden = true;
       $('conteudo').innerHTML = '<div class="vazio"><h1>Não foi possível abrir</h1><p>' + esc(msgErro(e)) + '</p></div>';
     });
   }
@@ -130,7 +133,7 @@
   /* ---------- telas de entrada ---------- */
   function limparTopo() {
     fecharJanela(); limparGraficos();
-    $('abas').innerHTML = ''; $('simular').hidden = true; $('btnSair').hidden = true; $('btnSenha').hidden = true; $('quem').textContent = '';
+    $('abas').innerHTML = ''; $('simular').hidden = true; $('usuario').hidden = true; fecharMenu();
     clearInterval(estado.vigia);
     estado.sim = null; estado.aba = null;
   }
@@ -226,7 +229,18 @@
       }).catch(function (e) { b.disabled = false; aviso(msgErro(e), true); });
     };
   }
-  $('btnSenha').onclick = function () { mostrarTrocarSenha(false); };
+  $('btnSenha').onclick = function () { fecharMenu(); mostrarTrocarSenha(false); };
+
+  /* ---------- menu do usuário (canto de cima) ---------- */
+  function fecharMenu() { $('menuUsuario').hidden = true; $('usuarioBtn').setAttribute('aria-expanded', 'false'); }
+  $('usuarioBtn').onclick = function (e) {
+    e.stopPropagation();
+    const abrir = $('menuUsuario').hidden;
+    $('menuUsuario').hidden = !abrir;
+    this.setAttribute('aria-expanded', String(abrir));
+  };
+  document.addEventListener('click', function (e) { if (!$('usuario').contains(e.target)) fecharMenu(); });
+  $('mPlanilha').addEventListener('click', fecharMenu);
 
   /** A cada minuto confere se chegou chamado novo e atualiza o contador da aba. */
   function vigiarChamados() {
@@ -1295,7 +1309,7 @@
       '<b>RH</b>: colaboradores, afastamentos, férias e prazos de pessoal, além das próprias demandas.<br>' +
       '<b>Colaborador</b>: Meu painel, Minhas demandas, Calendário e Pedidos ao RH.<br>' +
       'Só entra no app quem estiver com o acesso <b>Ativo</b>. Ao ativar, a pessoa recebe um e-mail com o link.<br>' +
-      'Coordenador (Configurações): ' + esc(d.coordenador || '-') + ' · Manutenção: ' + esc(d.manutencao || '-') + '</div>';
+      'Coordenador (Configurações): ' + esc(d.coordenador || '-') + ' · TI (Configurações): ' + esc(d.manutencao || '-') + '</div>';
     h += '<div class="rolagem" style="margin-top:12px"><table><tr><th>Nome</th><th>E-mail</th><th>Função</th><th>Perfil</th><th>Demandas abertas</th><th>Acesso</th></tr>' +
       d.equipe.map(function (p) {
         return '<tr class="clicavel" data-ac="' + p.linha + '"><td><b>' + esc(p.nome) + '</b></td><td>' + esc(p.email) + '</td><td>' + esc(p.funcao) + '</td><td>' + esc(p.perfil) +
@@ -1327,7 +1341,7 @@
       '<div><label>Perfil no app</label><select id="acPerf">' + opcoes(perfis, v.perfil || 'Colaborador') + '</select></div>' +
       '<div><label>Acesso ao app</label><select id="acAtivo"><option value="1"' + (v.ativo ? ' selected' : '') + '>Ativo (pode entrar)</option>' +
       '<option value="0"' + (!v.ativo ? ' selected' : '') + '>Inativo (não entra)</option></select></div></div>' +
-      '<div class="dica">Colaborador: Meu painel, Minhas demandas, Calendário e Pedidos ao RH. RH: também colaboradores e prazos de pessoal. Coordenador: controle geral. Manutenção: tudo.</div>' +
+      '<div class="dica">Colaborador: Meu painel, Minhas demandas, Calendário e Pedidos ao RH. RH: também colaboradores e prazos de pessoal. Coordenador: controle geral. TI: acesso total, Área de TI e chamados.</div>' +
       '<div class="acoes" style="justify-content:space-between">' + (p ? '<button class="btn claro" id="acRem" style="color:var(--vermelho);border-color:var(--vermelho)">Remover acesso</button>' : '<span></span>') +
       '<div style="display:flex;gap:8px"><button class="btn claro" id="acCanc">Cancelar</button><button class="btn" id="acSalvar">Salvar</button></div></div>';
     abrirJanela(p ? 'Acesso de ' + v.nome : 'Nova pessoa na equipe', h);

@@ -107,7 +107,7 @@ function perfilDoEmail_(email) {
   email = String(email || '').trim().toLowerCase();
   if (!emailValido_(email)) return '';
   const cfg = lerConfig_();
-  if (email === String(cfg.emailManutencao).toLowerCase()) return 'Manutenção';
+  if (email === String(cfg.emailManutencao).toLowerCase()) return 'TI';
   const p = lerEquipeApp_().filter(function (x) { return x.email === email; })[0];
   if (p && p.ativo && p.perfil === 'TI') return 'TI';
   if (email === String(cfg.coordenador).toLowerCase()) return 'Coordenador';

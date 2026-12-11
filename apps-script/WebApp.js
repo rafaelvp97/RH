@@ -7,7 +7,7 @@
  *  - Coordenador: Painel com gráficos, calendário de todos; muda prazo, responsável e prioridade.
  *                 O e-mail do coordenador da aba Configurações também vira Coordenador.
  *  - RH:          Pessoas, afastamentos e prazos de pessoal.
- *  - Manutenção:  vê tudo e pode "ver como" outro perfil para testar.
+ *  - TI:          vê tudo, Área de TI, atende chamados e pode "ver como" outro perfil para testar.
  * O perfil de quem está na Equipe vem da coluna "Perfil no app".
  *
  * Toda regra de acesso é conferida aqui no servidor, nunca só na tela.
@@ -15,7 +15,7 @@
  * as datas Recebido em / Concluído em, o Histórico de alterações e a linha do tempo.
  */
 
-const PERFIS_APP = ['Colaborador', 'TI', 'RH', 'Coordenador', 'Manutenção'];
+const PERFIS_APP = ['Colaborador', 'TI', 'RH', 'Coordenador'];
 const STATUS_APP = ['Pendente', 'Em andamento', 'Concluído', 'Cancelado'];
 const PRIORIDADES_APP = ['Alta', 'Média', 'Baixa'];
 const VINCULOS_APP = ['CLT', 'Estagiário', 'Aprendiz', 'Temporário', 'PJ / Prestador', 'Terceirizado'];
@@ -60,7 +60,8 @@ function lerEquipeApp_() {
 }
 
 function perfilNormal_(v) {
-  const p = String(v || '').trim();
+  let p = String(v || '').trim();
+  if (p === 'Manutenção') p = 'TI'; // o antigo perfil Manutenção virou TI
   return PERFIS_APP.indexOf(p) > -1 ? p : 'Colaborador';
 }
 
@@ -75,8 +76,8 @@ function pessoaPorEmail_(email) {
 
 /**
  * Descobre quem está usando o app (pela sessão do login) e com qual perfil.
- * Hierarquia: Coordenador (controle geral) > RH > Colaborador e TI. Manutenção vê tudo e pode "ver como".
- * `ctx` = { t: código da sessão, sim: {perfil, nome} }. A simulação só vale para quem é Manutenção.
+ * Hierarquia: TI (acesso total) · Coordenador (controle geral) > RH > Colaborador. A TI pode "ver como".
+ * `ctx` = { t: código da sessão, sim: {perfil, nome} }. A simulação só vale para a TI.
  * Erros que começam com "LOGIN:" fazem a tela voltar para o login.
  */
 function usuarioApp_(ctx) {
@@ -87,12 +88,11 @@ function usuarioApp_(ctx) {
   const equipe = lerEquipeApp_();
   const meu = equipe.filter(function (p) { return p.email === email; })[0];
   const ehCoord = email === String(cfg.coordenador).toLowerCase();
-  const ehManut = email === String(cfg.emailManutencao).toLowerCase() || (meu && meu.ativo && meu.perfil === 'Manutenção');
-  const ehTI = meu && meu.ativo && meu.perfil === 'TI';
+  // O e-mail "de quem faz a manutenção" da aba Configurações também é TI
+  const ehTI = email === String(cfg.emailManutencao).toLowerCase() || (meu && meu.ativo && meu.perfil === 'TI');
 
   let perfil = '';
-  if (ehManut) perfil = 'Manutenção';
-  else if (ehTI) perfil = 'TI';
+  if (ehTI) perfil = 'TI';
   else if (ehCoord) perfil = 'Coordenador';
   else if (meu && meu.ativo) perfil = meu.perfil;
   else throw new Error('LOGIN: O acesso de ' + email + ' não está ativo. Fale com o coordenador.');
@@ -115,8 +115,8 @@ function usuarioApp_(ctx) {
   return u;
 }
 
-/** TI e Manutenção: acesso total, para arrumar e ajustar o sistema. */
-function ehSuporte_(perfil) { return perfil === 'TI' || perfil === 'Manutenção'; }
+/** TI: acesso total, para arrumar e ajustar o sistema. */
+function ehSuporte_(perfil) { return perfil === 'TI'; }
 
 function pode_(u, acao) {
   if (ehSuporte_(u.perfil)) return true;
@@ -182,7 +182,7 @@ function appContexto(simular) {
       vinculos: VINCULOS_APP, tiposAfastamento: TIPOS_AFAST_APP,
       tiposPedido: lerTiposPedido_().map(function (t) { return { tipo: t.tipo, explicacao: t.explicacao, dias: t.dias }; })
     },
-    linkPlanilha: (u.perfilReal === 'Manutenção' || u.perfilReal === 'Coordenador') ? planilha_().getUrl() : '',
+    linkPlanilha: (ehSuporte_(u.perfilReal) || u.perfilReal === 'Coordenador') ? planilha_().getUrl() : '',
     limiteAnexoMB: LIMITE_ANEXO_MB
   };
 }
