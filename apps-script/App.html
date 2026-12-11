@@ -106,6 +106,7 @@
       $('uPerfil').textContent = u.perfil + (u.simulando ? ' · simulação' : '');
       $('avatar').textContent = nome.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(function (p) { return p.charAt(0).toUpperCase(); }).join('');
       $('mPlanilha').hidden = !ctx.linkPlanilha;
+      $('mPedidos').hidden = ctx.abas.indexOf('pedidos') === -1;
       if (ctx.linkPlanilha) $('mPlanilha').href = ctx.linkPlanilha;
       $('usuario').hidden = false;
       $('btnChamado').hidden = ctx.abas.indexOf('meuschamados') === -1;
@@ -243,6 +244,7 @@
   };
   document.addEventListener('click', function (e) { if (!$('usuario').contains(e.target)) fecharMenu(); });
   $('mPlanilha').addEventListener('click', fecharMenu);
+  $('mPedidos').onclick = function () { fecharMenu(); estado.aba = 'pedidos'; desenharAbas(); };
 
   /** A cada minuto confere se chegou chamado novo e atualiza o contador da aba. */
   function vigiarChamados() {
@@ -274,11 +276,18 @@
 
   function atualizarNomesSimulacao() {
     const s = estado.ctx.simulacao;
-    $('simNome').innerHTML = opcoes(s.equipe, estado.sim && estado.sim.nome, '(sem nome)');
+    $('simNome').innerHTML = opcoes(s.equipe, estado.sim && estado.sim.nome, $('simPerfil').value ? 'Escolha a pessoa…' : '—');
+    $('simNome').disabled = !$('simPerfil').value;
   }
   $('simPerfil').onchange = atualizarNomesSimulacao;
   $('simAplicar').onclick = function () {
     const p = $('simPerfil').value;
+    if (p && !$('simNome').value) {
+      aviso('Escolha a pessoa para ver como ' + p + '. Sem uma pessoa não dá para ver as demandas, chamados e pedidos dela.', true);
+      $('simNome').focus(); $('simNome').classList.add('campo-erro');
+      setTimeout(function () { $('simNome').classList.remove('campo-erro'); }, 2500);
+      return;
+    }
     estado.sim = p ? { perfil: p, nome: $('simNome').value } : null;
     estado.aba = null;
     iniciar();
@@ -295,7 +304,7 @@
     });
   }
 
-  const NOMES_ABAS = { chamados: 'Chamados', meuschamados: 'Meus chamados', ti: 'Usuários e senhas', tisaude: 'Saúde e capacidade', tiferr: 'Ferramentas', meupainel: 'Meu painel', minhas: 'Minhas demandas', painel: 'Painel do coordenador', calendario: 'Calendário', contratos: 'Contratos e certidões',
+  const NOMES_ABAS = { pedidosrh: 'Pedidos ao RH', chamados: 'Chamados', meuschamados: 'Meus chamados', ti: 'Usuários e senhas', tisaude: 'Saúde e capacidade', tiferr: 'Ferramentas', meupainel: 'Meu painel', minhas: 'Minhas demandas', painel: 'Painel do coordenador', calendario: 'Calendário', contratos: 'Contratos e certidões',
     rh: 'RH', pedidos: 'Meus pedidos ao RH', acessos: 'Acessos' };
 
   /** Para quem vê tudo (Coordenador e TI), as abas ficam agrupadas em menus ("cascata"). */
@@ -304,12 +313,12 @@
     { nome: 'Demandas', abas: ['minhas', 'calendario'] },
     { nome: 'Chamados', abas: ['chamados', 'meuschamados'] },
     { nome: 'Contratos e certidões', abas: ['contratos'] },
-    { nome: 'Pessoas', abas: ['rh', 'pedidos'] },
+    { nome: 'Pessoas', abas: ['rh', 'pedidosrh'] },
     { nome: 'Área de TI', abas: ['ti', 'tisaude', 'tiferr', 'acessos'] },
     { nome: 'Administração', abas: ['acessos'] }
   ];
   const NOMES_NO_MENU = { painel: 'Painel do coordenador', meupainel: 'Meu painel', minhas: 'Minhas demandas', calendario: 'Calendário',
-    chamados: 'Painel de chamados', meuschamados: 'Meus chamados', rh: 'RH: colaboradores e férias', pedidos: 'Meus pedidos ao RH',
+    chamados: 'Painel de chamados', meuschamados: 'Meus chamados', rh: 'RH: colaboradores e férias', pedidosrh: 'Pedidos ao RH', pedidos: 'Meus pedidos ao RH',
     acessos: 'Acessos', ti: 'Usuários e senhas', tisaude: 'Saúde e capacidade', tiferr: 'Ferramentas' };
 
   function usaCascata() { const p = estado.ctx.usuario.perfil; return p === 'Coordenador' || p === 'TI'; }
@@ -324,7 +333,7 @@
       $('conteudo').innerHTML = '<div class="vazio">Seu perfil ainda não tem telas. Fale com o coordenador.</div>';
       return;
     }
-    if (abas.indexOf(estado.aba) === -1) estado.aba = abas[0];
+    if (abas.indexOf(estado.aba) === -1) estado.aba = abas.filter(function (a) { return a !== 'pedidos'; })[0] || abas[0];
     let h = '';
     if (usaCascata()) {
       const usadas = {};
@@ -343,7 +352,7 @@
         }
       });
     } else {
-      h = abas.map(function (a) {
+      h = abas.filter(function (a) { return a !== 'pedidos'; }).map(function (a) {
         return '<button data-aba="' + a + '" class="' + (a === estado.aba ? 'ativa' : '') + '">' + NOMES_ABAS[a] + selo(contadorDe(a)) + '</button>';
       }).join('');
     }
@@ -402,13 +411,14 @@
     }
     else if (aba === 'rh') p = chamar('appRH', S(), estado.anoRH);
     else if (aba === 'contratos') p = chamar('appContratosCertidoes', S());
+    else if (aba === 'pedidosrh') p = chamar('appPedidosRH', S());
     else if (aba === 'acessos') p = chamar('appAcessos', S());
     else p = chamar('appMeusPedidos', S());
     p.then(function (d) {
       if (aba !== estado.aba) return;
       estado.dados[aba] = d;
       ({ chamados: telaChamados, meuschamados: telaMeusChamados, ti: telaTI, tisaude: telaTISaude, tiferr: telaTIFerramentas, meupainel: telaMeuPainel, minhas: telaMinhas, painel: telaPainel, calendario: telaCalendario, rh: telaRH, pedidos: telaPedidos,
-         contratos: telaContratos, acessos: telaAcessos })[aba](d);
+         contratos: telaContratos, pedidosrh: telaPedidosRH, acessos: telaAcessos })[aba](d);
     }).catch(function (e) {
       $('conteudo').innerHTML = '<div class="vazio">' + esc(msgErro(e)) + '</div>';
     });
@@ -517,12 +527,40 @@
     ] }, options: horiz }));
   }
 
+  /* ---------- Pedidos ao RH (visão do RH) ---------- */
+  function telaPedidosRH(d) {
+    let h = '<div class="barra"><h1>Pedidos ao RH</h1></div>';
+    h += '<div class="kpis">' + kpi(d.novos.length, 'Novos, aguardando o RH', d.novos.length ? 'vermelho' : 'verde') +
+      kpi(d.atendimento.length, 'Em atendimento', 'amarelo') + kpi(d.atrasados, 'Atrasados', d.atrasados ? 'vermelho' : 'verde') +
+      kpi(d.resolvidos.length, 'Resolvidos nos últimos 30 dias', 'verde') + '</div>';
+    const col = function (titulo, id, itens, comAssumir) {
+      return '<div class="col"><div class="col-topo">' + titulo + ' <span class="contador">' + itens.length + '</span></div><div class="lista" id="pr_' + id + '">' +
+        (itens.length ? itens.map(function (it) {
+          return '<div class="cartao ' + classeSit(sitDe(it)) + '" data-linha="' + it.linha + '"><div class="t">' + esc(it.tarefa) + '</div>' +
+            '<div class="meta">' + esc(it.solicitante) + ' · ' + esc(textoDias(it)) + (it.responsavel ? ' · <b>' + esc(it.responsavel) + '</b>' : '') + '</div>' +
+            (comAssumir ? '<div><button class="btn fino" data-assumirpd="' + it.linha + '">Assumir</button></div>' : '') + '</div>';
+        }).join('') : '<div class="vazio">Nada aqui.</div>') + '</div></div>';
+    };
+    h += '<div class="quadro">' + col('Novos', 'novos', d.novos, true) + col('Em atendimento', 'atend', d.atendimento, false) + col('Resolvidos', 'resol', d.resolvidos, false) + '</div>';
+    $('conteudo').innerHTML = h;
+    ligarCartoes($('pr_novos'), d.novos); ligarCartoes($('pr_atend'), d.atendimento); ligarCartoes($('pr_resol'), d.resolvidos);
+    Array.prototype.forEach.call(document.querySelectorAll('[data-assumirpd]'), function (b) {
+      b.onclick = function (e) {
+        e.stopPropagation();
+        const it = d.novos.filter(function (x) { return String(x.linha) === b.getAttribute('data-assumirpd'); })[0];
+        b.disabled = true;
+        chamar('appAssumirPedido', S(), it.linha, it.tarefa).then(function () { aviso('Pedido assumido. ' + it.solicitante + ' foi avisado por e-mail.'); carregarAba(); })
+          .catch(function (er) { b.disabled = false; aviso(msgErro(er), true); });
+      };
+    });
+  }
+
   /* ---------- Meus chamados (quem abre) ---------- */
   function telaMeusChamados(d) {
     let h = '<div class="barra"><h1>Meus chamados</h1><button class="btn" id="novoCh">+ Abrir chamado</button></div>';
     h += '<div class="info">Computador, impressora, internet, sistema ou acesso com problema? Abra um chamado para a <b>TI</b>. ' +
       'Também dá para abrir para a <b>Coordenação</b>. A área recebe na hora e você acompanha por aqui. O botão <b>🛠 Abrir chamado</b> fica sempre no topo da tela. ' +
-      'Para assuntos de RH, use <b>Meus pedidos ao RH</b>.</div>';
+      'Para assuntos de RH, use <b>Meus pedidos ao RH</b>, no menu do seu nome (canto de cima).</div>';
     h += '<h3>Em andamento</h3>' + (d.abertos.length ? '<div class="lista" id="mcAb">' + d.abertos.map(cartaoChamado).join('') + '</div>' : '<div class="vazio">Nenhum chamado em andamento.</div>');
     if (d.encerrados.length) h += '<h3>Encerrados</h3><div class="lista" id="mcEn">' + d.encerrados.map(cartaoChamado).join('') + '</div>';
     $('conteudo').innerHTML = h;

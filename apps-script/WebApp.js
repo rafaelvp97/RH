@@ -168,10 +168,11 @@ function appContexto(simular) {
     calendario: u.equipe || pode_(u, 'painel') || pode_(u, 'rh'),
     contratos: pode_(u, 'contratos') && !tecnico,
     rh: pode_(u, 'rh') && !tecnico,
-    pedidos: u.equipe && emailValido_(u.emailPedidos),
+    pedidosrh: pode_(u, 'rh') && !tecnico,
+    pedidos: u.equipe && emailValido_(u.emailPedidos) && !tecnico,
     acessos: pode_(u, 'acessos')
   };
-  const ordem = ['painel', 'chamados', 'meupainel', 'minhas', 'calendario', 'contratos', 'rh', 'meuschamados', 'pedidos', 'ti', 'tisaude', 'tiferr', 'acessos'];
+  const ordem = ['painel', 'chamados', 'meupainel', 'minhas', 'calendario', 'contratos', 'rh', 'pedidosrh', 'meuschamados', 'pedidos', 'ti', 'tisaude', 'tiferr', 'acessos'];
   const abas = ordem.filter(function (a) { return tem[a]; });
   const ehManut = ehSuporte_(u.perfilReal);
   return {

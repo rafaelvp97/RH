@@ -221,3 +221,54 @@ function appNovoPedido(simular, dados) {
     assunto: tipo.tipo + ': ' + descricao, prazo: formatar_(prazo), ref: ref });
   return { linha: linha, prazo: formatar_(prazo) };
 }
+
+/* ================= PEDIDOS AO RH (visão de quem atende) ================= */
+
+/** Todos os pedidos feitos ao RH: novos (pendentes), em atendimento e resolvidos nos últimos 30 dias. */
+function appPedidosRH(ctx) {
+  const u = usuarioApp_(ctx);
+  exigir_(u, 'rh');
+  const limite = chaveData_(somarDias_(new Date(), -30));
+  const todos = lerPrazosApp_().filter(function (it) { return it.ref.indexOf('PD|') === 0; })
+    .map(function (it) { const p = publico_(it, u); p.solicitante = it.processo.replace(/^Pedido de /, ''); return p; });
+  const novos = todos.filter(function (it) { return it.aberto && it.status !== 'Em andamento'; }).sort(porPrazo_);
+  const atendimento = todos.filter(function (it) { return it.aberto && it.status === 'Em andamento'; }).sort(porPrazo_);
+  const resolvidos = todos.filter(function (it) { return !it.aberto && (it.concluido || it.recebido) >= limite; })
+    .sort(function (a, b) { return (a.concluido || '') < (b.concluido || '') ? 1 : -1; });
+  return {
+    novos: novos, atendimento: atendimento, resolvidos: resolvidos,
+    atrasados: todos.filter(function (it) { return it.aberto && it.situacao === 'Atrasado'; }).length
+  };
+}
+
+/** Quem é do RH pega o pedido: vira responsável, status Em andamento, e o colaborador é avisado. */
+function appAssumirPedido(ctx, linha, tarefaConferida) {
+  const u = usuarioApp_(ctx);
+  exigir_(u, 'rh');
+  if (!u.equipe || !u.nome) throw new Error('Para assumir pedidos, seu acesso precisa estar ligado a um nome da Equipe.');
+  const trava = LockService.getDocumentLock();
+  trava.waitLock(20000);
+  let it;
+  try {
+    const aba = planilha_().getSheetByName(ABA_PRAZOS);
+    it = carregarDemanda_(aba, linha, tarefaConferida);
+    if (it.ref.indexOf('PD|') !== 0) throw new Error('Isto não é um pedido ao RH.');
+    if (!it.aberto) throw new Error('Este pedido já foi encerrado.');
+    if (it.status === 'Em andamento' && it.responsavel && it.responsavel !== u.nome) throw new Error('Este pedido já está com ' + it.responsavel + '.');
+    aba.getRange(it.linha, COL.RESPONSAVEL).setValue(u.nome);
+    aba.getRange(it.linha, COL.STATUS).setValue('Em andamento');
+    historicoApp_('Prazos', 'Linha ' + it.linha + ' - ' + it.tarefa.slice(0, 60), 'Pedido assumido', it.responsavel, u.nome, u);
+    registrarLinhaTempo_(it, u, 'Alteração', 'Pedido em atendimento com ' + u.nome);
+  } finally {
+    trava.releaseLock();
+  }
+  const solicitante = it.ref.split('|')[1];
+  if (emailValido_(solicitante)) {
+    try {
+      MailApp.sendEmail({ to: solicitante, name: 'RH - Controle de Prazos', subject: 'Seu pedido está em atendimento: ' + String(it.tarefa).slice(0, 80),
+        htmlBody: '<div style="font-family:Arial;font-size:14px"><p>Seu pedido ao RH está agora com <b>' + u.nome + '</b>.</p><p style="color:#555">' + it.tarefa +
+          '</p>' + botaoApp_(it.ref, 'Ver o pedido') + '</div>' });
+    } catch (e) { registrarErro_('aviso de pedido assumido', e); }
+  }
+  return true;
+}
