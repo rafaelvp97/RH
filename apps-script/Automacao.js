@@ -1,5 +1,5 @@
 /**
- * CONTROLE DE PRAZOS - AUTOMAÇÃO COMPLETA (versão 15: hierarquia de acesso e Meu painel)
+ * CONTROLE DE PRAZOS - AUTOMAÇÃO COMPLETA (versão 16: login, TI, chamados, capacidade e arquivamento anual)
  *
  * O que este script faz sozinho:
  *  1. ENTRADA: a cada hora lê os e-mails marcados com o marcador "Prazos" no Gmail
@@ -68,6 +68,7 @@ function onOpen() {
     .addItem('Gerar tarefas recorrentes agora', 'gerarTarefasRecorrentes')
     .addItem('Enviar relatório do mês passado agora', 'enviarRelatorioMensalAgora')
     .addItem('Verificar a saúde do sistema agora', 'verificarSaudeAgora')
+    .addItem('Arquivar o ano anterior agora', 'arquivarAnoAnterior')
     .addItem('Abrir o app web', 'abrirAppWeb')
     .addSeparator()
     .addItem('Desativar automação', 'desativarAutomacao')
@@ -124,6 +125,7 @@ function rotinaDiaria_() {
   executar_('Lembrete de feriados', verificarCalendarioFeriados_);
   executar_('Atualizar listas dos formulários', atualizarOpcoesFormularios_);
   if (new Date().getDay() === 1) executar_('Cópia de segurança', fazerCopiaSeguranca_); // segunda-feira
+  executar_('Arquivamento anual', arquivamentoAnual_); // só faz algo a partir de 10/jan, uma vez por ano
   if (cfg.relatorioMensal) executar_('Relatório mensal', enviarRelatorioMensal_);
   PropertiesService.getScriptProperties().setProperty('ultimaDiaria', new Date().toISOString());
 }
@@ -986,14 +988,20 @@ function verificarSaude_(enviarAviso) {
     if (Object.keys(repetidas).length) problemas.push('Pessoas: matrícula repetida (' + Object.keys(repetidas).join(', ') + ').');
   }
 
+  // 6. Capacidade (limites do Google)
+  try { medirCapacidade_().avisos.forEach(function (a) { problemas.push(a); }); } catch (x) { /* não impede o resto */ }
+
   escreverStatus_(problemas, cota, props.getProperty('ultimaHoraria'), props.getProperty('ultimaDiaria'));
 
-  if (enviarAviso && problemas.length && emailValido_(cfg.emailManutencao)) {
+  // Quem recebe: o e-mail da TI em Configurações e todos da Equipe com perfil TI ativo
+  const destinosTI = [cfg.emailManutencao].concat(lerEquipeApp_().filter(function (p) { return p.ativo && p.perfil === 'TI'; })
+    .map(function (p) { return p.email; })).filter(function (e, i, arr) { return emailValido_(e) && arr.indexOf(e) === i; });
+  if (enviarAviso && problemas.length && destinosTI.length) {
     const hoje = chaveData_(agora);
     if (props.getProperty('saudeAvisoEm') !== hoje) {
       MailApp.sendEmail({
-        to: cfg.emailManutencao, name: 'Controle de Prazos',
-        subject: '[Manutenção] ' + problemas.length + ' ponto(s) de atenção no sistema',
+        to: destinosTI.join(','), name: 'Controle de Prazos',
+        subject: '[TI] ' + problemas.length + ' ponto(s) de atenção no sistema',
         htmlBody: '<div style="font-family:Arial;font-size:14px"><p>O teste de saúde encontrou:</p><ul>' +
           problemas.map(function (p) { return '<li>' + p + '</li>'; }).join('') + '</ul>' +
           '<p><a href="' + ss.getUrl() + '">Abrir a planilha</a> (aba Manutenção)</p></div>'
@@ -1671,3 +1679,16 @@ function rotinaHoraria(e) { exigirGatilhoOuPlanilha_(e); return rotinaHoraria_(e
 function rotinaDiaria(e) { exigirGatilhoOuPlanilha_(e); return rotinaDiaria_(e); }
 function processarFormularios(e) { exigirGatilhoOuPlanilha_(e); return processarFormularios_(e); }
 function processarPedidos(e) { exigirGatilhoOuPlanilha_(e); return processarPedidos_(e); }
+
+/** Menu: arquiva agora as demandas encerradas do ano anterior. */
+function arquivarAnoAnterior() {
+  exigirPlanilha_();
+  const ui = SpreadsheetApp.getUi();
+  const ano = Number(Utilities.formatDate(new Date(), fuso_(), 'yyyy')) - 1;
+  const qtd = linhasParaArquivar_(ano).linhas.length;
+  if (!qtd) { ui.alert('Não há demandas encerradas de ' + ano + ' (ou antes) para arquivar.'); return; }
+  if (ui.alert('Arquivar ' + qtd + ' demanda(s) encerrada(s) até ' + ano + '?\n\nElas saem da aba Prazos e vão para a planilha "Arquivo ' + ano +
+    '" (pasta Arquivo - Controle de Prazos), junto com os comentários e o histórico. Antes, é feita uma cópia de segurança.', ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
+  const r = arquivarAte_(ano, Session.getActiveUser().getEmail() || 'menu da planilha');
+  ui.alert('Pronto: ' + r.demandas + ' demanda(s), ' + r.comentarios + ' comentário(s) e ' + r.historico + ' registro(s) de histórico arquivados.\n\n' + r.link);
+}

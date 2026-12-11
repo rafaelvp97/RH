@@ -13,6 +13,7 @@ Cada commit na branch `main` que mexe na pasta `apps-script/` publica o código 
 | `apps-script/Recursos.js` | Pedidos ao RH, comentários (linha do tempo) e anexos |
 | `apps-script/Login.js` | Login próprio (e-mail e senha), primeiro acesso, esqueci a senha e sessões |
 | `apps-script/Chamados.js` | Chamados (tickets) para TI e Coordenação e a Área de TI |
+| `apps-script/Arquivo.js` | Capacidade do sistema e arquivamento anual |
 | `apps-script/Gestao.js` | Contratos, certidões, acessos, gráficos e férias do RH, exportação em PDF |
 | `apps-script/Index.html`, `Estilo.html`, `App.html` | Telas do app web |
 | `apps-script/appsscript.json` | Configuração do projeto (fuso, quem acessa o app) |
@@ -91,6 +92,11 @@ Se a empresa usar Google Workspace e o administrador bloquear apps abertos a "qu
 ## Chamados
 
 Qualquer usuário abre um chamado para **TI** ou **Coordenação** (aba Meus chamados). Ele vira uma linha na aba Prazos (Tipo *Chamado*, "Chamado #0001"), sem responsável. Quem atende a área vê no **Painel de chamados** (contador vermelho na aba, aviso a cada minuto) e clica em **Assumir**. Quem abriu recebe e-mail ao ser assumido, a cada comentário e quando é resolvido. Prazo: Alta 1, Média 3, Baixa 5 dias úteis. As áreas ficam em `AREAS_CHAMADO`, no `Chamados.js`.
+
+## Capacidade e arquivamento anual
+
+- **Capacidade:** a Área de TI mostra o uso da planilha (limite de 10 milhões de células do Google) e do armazenamento interno do script (500 KB, onde ficam senhas e sessões). A partir de 60%, o teste de saúde manda e-mail para a TI. Em 80%, planejar banco de dados (ex.: Cloud SQL).
+- **Arquivamento:** a partir de 10/jan, a rotina diária move as demandas encerradas do ano anterior para a planilha "Arquivo <ano>" (pasta *Arquivo - Controle de Prazos*), com comentários e histórico, depois de uma cópia de segurança. Abertas ficam. Manual: menu **Alertas de prazo > Arquivar o ano anterior agora** ou botão na Área de TI.
 
 ## Fluxo do dia a dia
 
