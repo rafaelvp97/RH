@@ -15,7 +15,7 @@
  * as datas Recebido em / Concluído em, o Histórico de alterações e a linha do tempo.
  */
 
-const PERFIS_APP = ['Equipe', 'RH', 'Coordenador', 'Manutenção'];
+const PERFIS_APP = ['Colaborador', 'RH', 'Coordenador', 'Manutenção'];
 const STATUS_APP = ['Pendente', 'Em andamento', 'Concluído', 'Cancelado'];
 const PRIORIDADES_APP = ['Alta', 'Média', 'Baixa'];
 const VINCULOS_APP = ['CLT', 'Estagiário', 'Aprendiz', 'Temporário', 'PJ / Prestador', 'Terceirizado'];
@@ -44,32 +44,38 @@ function abrirAppWeb() {
 
 /* ================= QUEM ESTÁ USANDO ================= */
 
+/**
+ * Aba Equipe = lista de quem usa o app: A Nome | B E-mail | C Função | D Perfil no app | E Acesso ao app (Ativo/Inativo).
+ * Só entra quem o coordenador ativou. O perfil antigo "Equipe" vale como "Colaborador".
+ */
 function lerEquipeApp_() {
   const aba = planilha_().getSheetByName('Equipe');
   if (!aba || aba.getLastRow() < 2) return [];
-  return aba.getRange(2, 1, aba.getLastRow() - 1, 4).getValues()
+  return aba.getRange(2, 1, aba.getLastRow() - 1, 5).getValues()
     .filter(function (r) { return String(r[0]).trim(); })
     .map(function (r) {
-      const perfil = String(r[3] || '').trim();
       return { nome: String(r[0]).trim(), email: String(r[1] || '').trim().toLowerCase(),
-               perfil: PERFIS_APP.indexOf(perfil) > -1 ? perfil : 'Equipe' };
+               perfil: perfilNormal_(r[3]), ativo: String(r[4] || '').trim() === 'Ativo' };
     });
 }
 
-/** Colaboradores ativos da aba Pessoas (sem data de desligamento), com e-mail. */
-function lerPessoasAtivasApp_() {
+function perfilNormal_(v) {
+  const p = String(v || '').trim();
+  return PERFIS_APP.indexOf(p) > -1 ? p : 'Colaborador';
+}
+
+/** Dados da aba Pessoas de quem tem este e-mail (matrícula e setor, usados nos pedidos ao RH). */
+function pessoaPorEmail_(email) {
   const aba = planilha_().getSheetByName('Pessoas');
-  if (!aba || aba.getLastRow() < 2) return [];
-  return aba.getRange(2, 1, aba.getLastRow() - 1, 13).getValues()
-    .filter(function (r) { return String(r[0]).trim() && String(r[1]).trim() && !(r[12] instanceof Date) && String(r[12]).trim() === ''; })
-    .map(function (r) {
-      return { matricula: String(r[0]).trim(), nome: String(r[1]).trim(), setor: String(r[3] || '').trim(),
-               email: String(r[6] || '').trim().toLowerCase() };
-    });
+  if (!aba || aba.getLastRow() < 2 || !email) return null;
+  const r = aba.getRange(2, 1, aba.getLastRow() - 1, 7).getValues()
+    .filter(function (x) { return String(x[6] || '').trim().toLowerCase() === email && String(x[0]).trim(); })[0];
+  return r ? { matricula: String(r[0]).trim(), nome: String(r[1]).trim(), setor: String(r[3] || '').trim(), email: email } : null;
 }
 
 /**
  * Descobre quem está usando o app e com qual perfil.
+ * Hierarquia: Coordenador (controle geral) > RH > Colaborador. Manutenção vê tudo e pode "ver como".
  * `simular` ({perfil, nome}) só é aceito para quem é Manutenção.
  */
 function usuarioApp_(simular) {
@@ -77,31 +83,30 @@ function usuarioApp_(simular) {
   if (!email) throw new Error('Não consegui identificar sua conta Google. Entre com o e-mail da empresa.');
   const cfg = lerConfig_();
   const equipe = lerEquipeApp_();
-  const pessoas = lerPessoasAtivasApp_();
   const meu = equipe.filter(function (p) { return p.email === email; })[0];
-  const pessoa = pessoas.filter(function (p) { return p.email === email; })[0];
+  const ehCoord = email === String(cfg.coordenador).toLowerCase();
+  const ehManut = email === String(cfg.emailManutencao).toLowerCase() || (meu && meu.ativo && meu.perfil === 'Manutenção');
 
-  let perfil = meu ? meu.perfil : '';
-  if (email === String(cfg.coordenador).toLowerCase() && perfil !== 'Manutenção') perfil = 'Coordenador';
-  if (email === String(cfg.emailManutencao).toLowerCase()) perfil = 'Manutenção';
-  if (!perfil && pessoa) perfil = 'Colaborador';
-  if (!perfil) throw new Error('Seu e-mail (' + email + ') ainda não tem acesso. Peça ao RH para conferir seu e-mail na aba Pessoas ou ao coordenador para incluí-lo na aba Equipe.');
+  let perfil = '';
+  if (ehManut) perfil = 'Manutenção';
+  else if (ehCoord) perfil = 'Coordenador';
+  else if (meu && meu.ativo) perfil = meu.perfil;
+  else if (meu) throw new Error('Sua conta (' + email + ') ainda não foi ativada. Peça ao coordenador para ativar o seu acesso.');
+  else throw new Error('Seu e-mail (' + email + ') não está liberado. Peça ao coordenador para cadastrar e ativar o seu acesso.');
 
   const u = {
-    email: email, nome: meu ? meu.nome : (pessoa ? pessoa.nome : ''), equipe: !!meu,
+    email: email, nome: meu ? meu.nome : '', equipe: !!meu,
     perfil: perfil, perfilReal: perfil, simulando: false,
-    emailPedidos: email, pessoa: pessoa || null
+    emailPedidos: email, pessoa: pessoaPorEmail_(email)
   };
-  if (simular && perfil === 'Manutenção' && (PERFIS_APP.indexOf(simular.perfil) > -1 || simular.perfil === 'Colaborador')) {
+  if (simular && perfil === 'Manutenção' && PERFIS_APP.indexOf(simular.perfil) > -1 && simular.perfil !== 'Manutenção') {
     u.perfil = simular.perfil;
     u.simulando = true;
-    if (simular.perfil === 'Colaborador') {
-      const p = pessoas.filter(function (x) { return x.nome === simular.nome; })[0];
-      u.nome = p ? p.nome : ''; u.equipe = false; u.pessoa = p || null; u.emailPedidos = p ? p.email : '';
-    } else if (simular.nome) {
-      u.nome = String(simular.nome); u.equipe = true;
+    const p = equipe.filter(function (x) { return x.nome === simular.nome; })[0];
+    if (p) {
+      u.nome = p.nome; u.equipe = true; u.emailPedidos = p.email; u.pessoa = pessoaPorEmail_(p.email);
     } else {
-      u.equipe = false;
+      u.nome = ''; u.equipe = false; u.emailPedidos = ''; u.pessoa = null;
     }
   }
   return u;
@@ -110,7 +115,9 @@ function usuarioApp_(simular) {
 function pode_(u, acao) {
   const regras = {
     painel: ['Coordenador', 'Manutenção'],
-    rh: ['RH', 'Manutenção'],
+    rh: ['RH', 'Coordenador', 'Manutenção'],
+    contratos: ['Coordenador', 'Manutenção'],
+    acessos: ['Coordenador', 'Manutenção'],
     editarQualquerPrazo: ['Coordenador', 'Manutenção']
   };
   return (regras[acao] || []).indexOf(u.perfil) > -1;
@@ -135,22 +142,23 @@ function podeEditar_(u, it) { return podeGerir_(u, it) || ehDono_(u, it); }
 
 function appContexto(simular) {
   const u = usuarioApp_(simular);
-  const abas = [];
-  if (u.equipe) abas.push('minhas');
-  if (pode_(u, 'painel')) abas.push('painel');
-  if (u.equipe || pode_(u, 'painel') || pode_(u, 'rh')) abas.push('calendario');
-  if (podeVerContratos_(u)) abas.push('contratos');
-  if (pode_(u, 'rh')) abas.push('rh');
-  if (emailValido_(u.emailPedidos) && (u.pessoa || u.perfil === 'Colaborador' || u.equipe)) abas.push('pedidos');
-  if (pode_(u, 'painel')) abas.push('acessos');
+  const tem = {
+    painel: pode_(u, 'painel'),
+    meupainel: u.equipe,
+    minhas: u.equipe,
+    calendario: u.equipe || pode_(u, 'painel') || pode_(u, 'rh'),
+    contratos: pode_(u, 'contratos'),
+    rh: pode_(u, 'rh'),
+    pedidos: u.equipe && emailValido_(u.emailPedidos),
+    acessos: pode_(u, 'acessos')
+  };
+  const ordem = ['painel', 'meupainel', 'minhas', 'calendario', 'contratos', 'rh', 'pedidos', 'acessos'];
+  const abas = ordem.filter(function (a) { return tem[a]; });
   const ehManut = u.perfilReal === 'Manutenção';
   return {
     usuario: u,
     abas: abas,
-    simulacao: ehManut ? {
-      equipe: lerEquipeApp_().map(function (p) { return p.nome; }),
-      pessoas: lerPessoasAtivasApp_().filter(function (p) { return emailValido_(p.email); }).map(function (p) { return p.nome; })
-    } : null,
+    simulacao: ehManut ? { equipe: lerEquipeApp_().map(function (p) { return p.nome; }) } : null,
     listas: {
       tipos: TIPOS_DEMANDA, status: STATUS_APP, prioridades: PRIORIDADES_APP,
       responsaveis: lerEquipeApp_().map(function (p) { return p.nome; }),
@@ -236,7 +244,7 @@ function carregarDemanda_(aba, linha, tarefaConferida) {
 
 function appMinhasDemandas(simular) {
   const u = usuarioApp_(simular);
-  if (!u.equipe) throw new Error('Seu e-mail não está na aba Equipe, então não há demandas no seu nome.');
+  if (!u.equipe) throw new Error('Seu acesso não está ligado a um nome da Equipe, então não há demandas no seu nome.');
   const hoje = chaveData_(new Date());
   const limite = chaveData_(somarDias_(new Date(), -30));
   const minhas = lerPrazosApp_().filter(function (it) { return ehDono_(u, it); });
@@ -244,6 +252,46 @@ function appMinhasDemandas(simular) {
     abertas: minhas.filter(function (it) { return it.aberto; }).sort(porPrazo_).map(function (it) { return publico_(it, u); }),
     concluidas: minhas.filter(function (it) { return !it.aberto && it.concluido && it.concluido >= limite && it.concluido <= hoje; })
       .sort(function (a, b) { return a.concluido < b.concluido ? 1 : -1; }).map(function (it) { return publico_(it, u); })
+  };
+}
+
+/* ================= MEU PAINEL (de cada colaborador) ================= */
+
+/** Números e gráficos só das demandas atribuídas à própria pessoa. */
+function appMeuPainel(simular, ano) {
+  const u = usuarioApp_(simular);
+  if (!u.equipe) throw new Error('Seu acesso não está ligado a um nome da Equipe.');
+  const minhas = lerPrazosApp_().filter(function (it) { return ehDono_(u, it) && it.status !== 'Cancelado'; });
+  const anoAtual = Number(chaveData_(new Date()).slice(0, 4));
+  const anos = {}; anos[anoAtual] = true;
+  minhas.forEach(function (it) {
+    if (it.recebido) anos[Number(it.recebido.slice(0, 4))] = true;
+    if (it.concluido) anos[Number(it.concluido.slice(0, 4))] = true;
+  });
+  ano = Number(ano) || anoAtual;
+  const meses = [];
+  for (let m = 0; m < 12; m++) meses.push({ atribuidas: 0, noPrazo: 0, atraso: 0, semPrazo: 0 });
+  let atribuidasAno = 0, entreguesAno = 0, noPrazoAno = 0, comPrazoAno = 0;
+  minhas.forEach(function (it) {
+    if (it.recebido && Number(it.recebido.slice(0, 4)) === ano) { meses[Number(it.recebido.slice(5, 7)) - 1].atribuidas++; atribuidasAno++; }
+    if (it.concluido && /conclu/i.test(it.status) && Number(it.concluido.slice(0, 4)) === ano) {
+      const m = meses[Number(it.concluido.slice(5, 7)) - 1];
+      entreguesAno++;
+      if (!it.prazo) m.semPrazo++;
+      else { comPrazoAno++; if (it.concluido <= it.prazo) { m.noPrazo++; noPrazoAno++; } else m.atraso++; }
+    }
+  });
+  const abertas = minhas.filter(function (it) { return it.aberto; }).sort(porPrazo_);
+  const situacoes = { 'Atrasado': 0, 'Vence em breve': 0, 'No prazo': 0, 'Prazo a definir': 0 };
+  abertas.forEach(function (it) { const s = !it.prazo ? 'Prazo a definir' : it.situacao; if (s in situacoes) situacoes[s]++; });
+  return {
+    ano: ano, anos: Object.keys(anos).map(Number).sort(), meses: meses, situacoes: situacoes,
+    kpis: {
+      atribuidasAno: atribuidasAno, abertas: abertas.length, atrasadas: situacoes['Atrasado'],
+      entreguesAno: entreguesAno, percentualNoPrazo: comPrazoAno ? Math.round(100 * noPrazoAno / comPrazoAno) : null
+    },
+    atrasadas: abertas.filter(function (it) { return it.situacao === 'Atrasado'; }).map(function (it) { return publico_(it, u); }),
+    proximas: abertas.filter(function (it) { return it.situacao === 'Vence em breve'; }).map(function (it) { return publico_(it, u); })
   };
 }
 
@@ -435,7 +483,7 @@ function appAtualizarDemanda(simular, linha, tarefaConferida, mudancas) {
 /** dados: { tipo, processo, orgao, tarefa, responsavel, prazo, prioridade, obs } */
 function appNovaDemanda(simular, dados) {
   const u = usuarioApp_(simular);
-  if (!(u.equipe || pode_(u, 'painel') || pode_(u, 'rh'))) throw new Error('Para pedir algo ao RH, use a aba Meus pedidos.');
+  if (!(u.equipe || pode_(u, 'painel') || pode_(u, 'rh'))) throw new Error('Seu perfil não registra demandas.');
   const d = dados || {};
   const tarefa = String(d.tarefa || '').trim();
   if (!tarefa) throw new Error('Descreva o que precisa ser feito.');

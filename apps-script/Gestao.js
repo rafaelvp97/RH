@@ -121,7 +121,7 @@ function semDatas_(o) {
 
 /* ================= APP: CONTRATOS E CERTIDÕES ================= */
 
-function podeVerContratos_(u) { return u.equipe || pode_(u, 'painel'); }
+function podeVerContratos_(u) { return pode_(u, 'contratos'); }
 
 function appContratosCertidoes(simular) {
   const u = usuarioApp_(simular);
@@ -236,35 +236,34 @@ function appSalvarCertidao(simular, linha, dados) {
 
 function appAcessos(simular) {
   const u = usuarioApp_(simular);
-  exigir_(u, 'painel');
+  exigir_(u, 'acessos');
   const aba = planilha_().getSheetByName('Equipe');
   const abertas = {};
   lerPrazosApp_().forEach(function (it) { if (it.aberto && it.responsavel) abertas[it.responsavel] = (abertas[it.responsavel] || 0) + 1; });
   const lista = [];
   if (aba.getLastRow() >= 2) {
-    aba.getRange(2, 1, aba.getLastRow() - 1, 4).getValues().forEach(function (r, i) {
+    aba.getRange(2, 1, aba.getLastRow() - 1, 5).getValues().forEach(function (r, i) {
       if (!String(r[0]).trim()) return;
       lista.push({ linha: i + 2, nome: String(r[0]).trim(), email: String(r[1] || ''), funcao: String(r[2] || ''),
-                   perfil: PERFIS_APP.indexOf(String(r[3])) > -1 ? String(r[3]) : 'Equipe', abertas: abertas[String(r[0]).trim()] || 0 });
+                   perfil: perfilNormal_(r[3]), ativo: String(r[4] || '').trim() === 'Ativo', abertas: abertas[String(r[0]).trim()] || 0 });
     });
   }
   const cfg = lerConfig_();
   return {
     equipe: lista,
     perfisPermitidos: u.perfil === 'Manutenção' ? PERFIS_APP : PERFIS_APP.filter(function (p) { return p !== 'Manutenção'; }),
-    coordenador: cfg.coordenador, manutencao: cfg.emailManutencao,
-    colaboradoresComEmail: lerPessoasAtivasApp_().filter(function (p) { return emailValido_(p.email); }).length
+    coordenador: cfg.coordenador, manutencao: cfg.emailManutencao
   };
 }
 
-/** dados: { nome, email, funcao, perfil, nomeOriginal } */
+/** dados: { nome, email, funcao, perfil, ativo (true/false), nomeOriginal } */
 function appSalvarAcesso(simular, linha, dados) {
   const u = usuarioApp_(simular);
-  exigir_(u, 'painel');
+  exigir_(u, 'acessos');
   const d = dados || {};
   const nome = String(d.nome || '').trim();
   const email = String(d.email || '').trim().toLowerCase();
-  const perfil = PERFIS_APP.indexOf(d.perfil) > -1 ? d.perfil : 'Equipe';
+  const perfil = perfilNormal_(d.perfil);
   if (!nome) throw new Error('Informe o nome.');
   if (!emailValido_(email)) throw new Error('Informe um e-mail válido.');
   if (perfil === 'Manutenção' && u.perfil !== 'Manutenção') throw new Error('Só quem é Manutenção pode dar o perfil Manutenção.');
@@ -289,17 +288,45 @@ function appSalvarAcesso(simular, linha, dados) {
     } else {
       linha = proximaLinhaVazia_(aba);
     }
-    aba.getRange(linha, 1, 1, 4).setValues([[nome, email, String(d.funcao || '').trim(), perfil]]);
-    historicoApp_('Equipe', nome, antes ? 'Acesso alterado' : 'Novo acesso', antes ? antes.email + ' / ' + antes.perfil : '', email + ' / ' + perfil, u);
+    const ativo = d.ativo === true;
+    if (antes && antes.email.toLowerCase() === u.email.toLowerCase() && !ativo && !u.simulando) throw new Error('Você não pode desativar o seu próprio acesso.');
+    aba.getRange(linha, 1, 1, 5).setValues([[nome, email, String(d.funcao || '').trim(), perfil, ativo ? 'Ativo' : 'Inativo']]);
+    historicoApp_('Equipe', nome, antes ? 'Acesso alterado' : 'Novo acesso',
+      antes ? antes.email + ' / ' + antes.perfil + ' / ' + (antes.ativo ? 'Ativo' : 'Inativo') : '', email + ' / ' + perfil + ' / ' + (ativo ? 'Ativo' : 'Inativo'), u);
+    if (ativo && (!antes || !antes.ativo)) avisarAcessoAtivado_(nome, email, perfil);
     return { linha: linha };
   } finally {
     trava.releaseLock();
   }
 }
 
+/** Liga ou desliga o acesso de uma pessoa sem abrir o formulário. */
+function appAtivarAcesso(simular, linha, nomeConferido, ativo) {
+  const u = usuarioApp_(simular);
+  exigir_(u, 'acessos');
+  const p = appAcessos(simular).equipe.filter(function (x) { return x.linha === Number(linha); })[0];
+  if (!p || p.nome !== String(nomeConferido)) throw new Error('Esta pessoa mudou na planilha. Atualize a tela.');
+  return appSalvarAcesso(simular, p.linha, { nome: p.nome, email: p.email, funcao: p.funcao, perfil: p.perfil, ativo: ativo === true, nomeOriginal: p.nome });
+}
+
+/** Avisa a pessoa que a conta dela foi ativada, com o link do app. */
+function avisarAcessoAtivado_(nome, email, perfil) {
+  const url = urlApp_();
+  if (!emailValido_(email) || !url) return;
+  try {
+    MailApp.sendEmail({
+      to: email, name: 'Controle de Prazos', subject: 'Seu acesso ao Controle de Prazos foi ativado',
+      htmlBody: '<div style="font-family:Arial;font-size:14px"><p>Olá, ' + nome + '.</p>' +
+        '<p>Seu acesso ao app <b>Controle de Prazos</b> foi ativado com o perfil <b>' + perfil + '</b>.</p>' +
+        '<p>Entre com este e-mail (' + email + ') e salve o link nos favoritos ou na tela inicial do celular.</p>' +
+        botaoApp_('', 'Abrir o app') + '</div>'
+    });
+  } catch (e) { registrarErro_('aviso de acesso ativado', e); }
+}
+
 function appRemoverAcesso(simular, linha, nomeConferido) {
   const u = usuarioApp_(simular);
-  exigir_(u, 'painel');
+  exigir_(u, 'acessos');
   const trava = LockService.getDocumentLock();
   trava.waitLock(20000);
   try {

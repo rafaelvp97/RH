@@ -18,19 +18,18 @@ Cada commit na branch `main` que mexe na pasta `apps-script/` publica o código 
 
 > Os arquivos `.js` viram `.gs` no Apps Script. **Não edite o código direto no editor do Apps Script**: a próxima publicação apaga a mudança. Sempre altere aqui e faça commit.
 
-## Perfis do app
+## Perfis do app (hierarquia)
 
-O perfil vem da coluna **Perfil no app** da aba **Equipe** (pelo e-mail de quem entra).
+Quem usa o app está na aba **Equipe**: coluna **Perfil no app** e coluna **Acesso ao app** (Ativo/Inativo). Só entra quem está **Ativo**; o coordenador ativa pela aba Acessos do app e a pessoa recebe o link por e-mail.
 
 | Perfil | Vê |
 |---|---|
-| Colaborador | Qualquer pessoa ativa da aba Pessoas, pelo e-mail: Meus pedidos ao RH (faz pedidos, acompanha, comenta e anexa) |
-| Equipe | Minhas demandas: muda status e observações das próprias demandas e registra demandas novas |
-| Coordenador | Painel com gráficos, contratos e certidões, Acessos (inclui pessoas e define perfis); pode mudar prazo, responsável e prioridade de qualquer demanda. O e-mail do coordenador em Configurações já vira Coordenador |
-| RH | Colaboradores, afastamentos e prazos de pessoal |
+| Coordenador | Controle geral: painel com gráficos, todas as demandas, calendário, contratos e certidões, RH e acessos. O e-mail do coordenador em Configurações já vira Coordenador |
+| RH | Meu painel, minhas demandas, calendário, RH (colaboradores, férias, prazos de pessoal) e pedidos |
+| Colaborador | Meu painel (gráficos das próprias demandas), Minhas demandas, Calendário e Pedidos ao RH |
 | Manutenção | Tudo, e pode "ver como" outro perfil para testar. O e-mail de manutenção em Configurações já vira Manutenção |
 
-Quem não está na aba Equipe (nem é o coordenador ou a manutenção) vê "Acesso não liberado". Todas as regras são conferidas no servidor.
+Quem não está na aba Equipe, ou está Inativo, vê "Acesso não liberado". Todas as regras são conferidas no servidor.
 
 O que é alterado pelo app vai para a aba **Histórico de alterações** com o e-mail da pessoa e "(app)".
 
