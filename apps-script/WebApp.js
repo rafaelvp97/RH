@@ -153,20 +153,25 @@ function podeEditar_(u, it) { return podeGerir_(u, it) || ehDono_(u, it); }
 function appContexto(simular) {
   const u = usuarioApp_(simular);
   const novos = areasQueAtende_(u).length ? contarChamadosNovos_(u) : 0;
+  // A TI tem acesso a tudo no servidor, mas o menu dela mostra só a parte técnica.
+  // Para ver as telas do negócio (painel do coordenador, contratos, RH), use "Ver como".
+  const tecnico = u.perfil === 'TI';
   const tem = {
     chamados: areasQueAtende_(u).length > 0,
     meuschamados: u.equipe,
     ti: pode_(u, 'areaTI'),
-    painel: pode_(u, 'painel'),
+    tisaude: pode_(u, 'areaTI'),
+    tiferr: pode_(u, 'areaTI'),
+    painel: pode_(u, 'painel') && !tecnico,
     meupainel: u.equipe,
     minhas: u.equipe,
     calendario: u.equipe || pode_(u, 'painel') || pode_(u, 'rh'),
-    contratos: pode_(u, 'contratos'),
-    rh: pode_(u, 'rh'),
+    contratos: pode_(u, 'contratos') && !tecnico,
+    rh: pode_(u, 'rh') && !tecnico,
     pedidos: u.equipe && emailValido_(u.emailPedidos),
     acessos: pode_(u, 'acessos')
   };
-  const ordem = ['painel', 'chamados', 'meupainel', 'minhas', 'calendario', 'contratos', 'rh', 'meuschamados', 'pedidos', 'acessos', 'ti'];
+  const ordem = ['painel', 'chamados', 'meupainel', 'minhas', 'calendario', 'contratos', 'rh', 'meuschamados', 'pedidos', 'ti', 'tisaude', 'tiferr', 'acessos'];
   const abas = ordem.filter(function (a) { return tem[a]; });
   const ehManut = ehSuporte_(u.perfilReal);
   return {

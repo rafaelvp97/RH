@@ -28,7 +28,7 @@ Quem usa o app está na aba **Equipe**: coluna **Perfil no app** e coluna **Aces
 | Perfil | Vê |
 |---|---|
 | Coordenador | Controle geral: painel com gráficos, todas as demandas, calendário, contratos e certidões, RH e acessos. O e-mail do coordenador em Configurações já vira Coordenador |
-| TI | Acesso total (igual a Manutenção), Área de TI (usuários, senhas temporárias, saúde do sistema) e atendimento de chamados |
+| TI | Menu técnico: Chamados, Área de TI (Usuários e senhas, Saúde e capacidade, Ferramentas) e Acessos. No servidor tem acesso total; para ver telas do negócio (painel do coordenador, contratos, RH) usa "Ver como" |
 | RH | Meu painel, minhas demandas, calendário, RH (colaboradores, férias, prazos de pessoal) e pedidos |
 | Colaborador | Meu painel (gráficos das próprias demandas), Minhas demandas, Calendário e Pedidos ao RH |
 | Manutenção | Tudo, e pode "ver como" outro perfil para testar. O e-mail de manutenção em Configurações já vira Manutenção |

@@ -295,7 +295,7 @@
     });
   }
 
-  const NOMES_ABAS = { chamados: 'Chamados', meuschamados: 'Meus chamados', ti: 'Área de TI', meupainel: 'Meu painel', minhas: 'Minhas demandas', painel: 'Painel do coordenador', calendario: 'Calendário', contratos: 'Contratos e certidões',
+  const NOMES_ABAS = { chamados: 'Chamados', meuschamados: 'Meus chamados', ti: 'Usuários e senhas', tisaude: 'Saúde e capacidade', tiferr: 'Ferramentas', meupainel: 'Meu painel', minhas: 'Minhas demandas', painel: 'Painel do coordenador', calendario: 'Calendário', contratos: 'Contratos e certidões',
     rh: 'RH', pedidos: 'Meus pedidos ao RH', acessos: 'Acessos' };
 
   /** Para quem vê tudo (Coordenador e TI), as abas ficam agrupadas em menus ("cascata"). */
@@ -305,11 +305,12 @@
     { nome: 'Chamados', abas: ['chamados', 'meuschamados'] },
     { nome: 'Contratos e certidões', abas: ['contratos'] },
     { nome: 'Pessoas', abas: ['rh', 'pedidos'] },
-    { nome: 'Administração', abas: ['acessos', 'ti'] }
+    { nome: 'Área de TI', abas: ['ti', 'tisaude', 'tiferr', 'acessos'] },
+    { nome: 'Administração', abas: ['acessos'] }
   ];
   const NOMES_NO_MENU = { painel: 'Painel do coordenador', meupainel: 'Meu painel', minhas: 'Minhas demandas', calendario: 'Calendário',
     chamados: 'Painel de chamados', meuschamados: 'Meus chamados', rh: 'RH: colaboradores e férias', pedidos: 'Meus pedidos ao RH',
-    acessos: 'Acessos', ti: 'Área de TI' };
+    acessos: 'Acessos', ti: 'Usuários e senhas', tisaude: 'Saúde e capacidade', tiferr: 'Ferramentas' };
 
   function usaCascata() { const p = estado.ctx.usuario.perfil; return p === 'Coordenador' || p === 'TI'; }
   function contadorDe(a) { return a === 'chamados' ? ((estado.ctx.contadores || {}).chamadosNovos || 0) : 0; }
@@ -326,13 +327,15 @@
     if (abas.indexOf(estado.aba) === -1) estado.aba = abas[0];
     let h = '';
     if (usaCascata()) {
+      const usadas = {};
       GRUPOS_ABAS.forEach(function (g, gi) {
-        const visiveis = g.abas.filter(function (a) { return abas.indexOf(a) > -1; });
+        const visiveis = g.abas.filter(function (a) { return abas.indexOf(a) > -1 && !usadas[a]; });
+        visiveis.forEach(function (a) { usadas[a] = true; });
         if (!visiveis.length) return;
         const n = visiveis.reduce(function (t, a) { return t + contadorDe(a); }, 0);
         const ativa = visiveis.indexOf(estado.aba) > -1;
         if (visiveis.length === 1) {
-          h += '<button data-aba="' + visiveis[0] + '" class="' + (ativa ? 'ativa' : '') + '">' + esc(g.nome) + selo(n) + '</button>';
+          h += '<button data-aba="' + visiveis[0] + '" class="' + (ativa ? 'ativa' : '') + '">' + esc(NOMES_ABAS[visiveis[0]]) + selo(n) + '</button>';
         } else {
           // Grupo aberto mostra só o nome da tela atual (ex.: "Minhas demandas"); os outros mostram o nome do grupo
           h += '<button data-grupo="' + gi + '" class="grupo' + (ativa ? ' ativa' : '') + '" aria-haspopup="true">' +
@@ -390,7 +393,8 @@
     else if (aba === 'meupainel') p = chamar('appMeuPainel', S(), estado.anoMeu);
     else if (aba === 'chamados') p = chamar('appPainelChamados', S(), estado.anoChamados);
     else if (aba === 'meuschamados') p = chamar('appMeusChamados', S());
-    else if (aba === 'ti') p = chamar('appAreaTI', S());
+    else if (aba === 'ti' || aba === 'tisaude') p = chamar('appAreaTI', S());
+    else if (aba === 'tiferr') p = chamar('appHistoricoTI', S());
     else if (aba === 'painel') p = chamar('appPainel', S(), estado.anoPainel);
     else if (aba === 'calendario') {
       if (!estado.cal) { const h = new Date(); estado.cal = { ano: h.getFullYear(), mes: h.getMonth() + 1 }; }
@@ -403,7 +407,7 @@
     p.then(function (d) {
       if (aba !== estado.aba) return;
       estado.dados[aba] = d;
-      ({ chamados: telaChamados, meuschamados: telaMeusChamados, ti: telaTI, meupainel: telaMeuPainel, minhas: telaMinhas, painel: telaPainel, calendario: telaCalendario, rh: telaRH, pedidos: telaPedidos,
+      ({ chamados: telaChamados, meuschamados: telaMeusChamados, ti: telaTI, tisaude: telaTISaude, tiferr: telaTIFerramentas, meupainel: telaMeuPainel, minhas: telaMinhas, painel: telaPainel, calendario: telaCalendario, rh: telaRH, pedidos: telaPedidos,
          contratos: telaContratos, acessos: telaAcessos })[aba](d);
     }).catch(function (e) {
       $('conteudo').innerHTML = '<div class="vazio">' + esc(msgErro(e)) + '</div>';
@@ -562,15 +566,14 @@
   /* ---------- Área de TI ---------- */
   function telaTI(d) {
     const s = d.sistema;
-    let h = '<div class="barra"><h1>Área de TI</h1><div style="display:flex;gap:6px;flex-wrap:wrap">' +
+    let h = '<div class="barra"><h1>Usuários e senhas</h1><div style="display:flex;gap:6px;flex-wrap:wrap">' +
       '<a class="btn claro fino" href="' + esc(s.linkPlanilha) + '" target="_blank">Abrir a planilha ↗</a></div></div>';
     h += '<div class="kpis">' +
-      kpi(s.problemas.length, 'Pontos de atenção', s.problemas.length ? 'vermelho' : 'verde') +
-      kpi(s.cotaEmails === null ? '–' : s.cotaEmails, 'E-mails que ainda dá para enviar hoje', s.cotaEmails !== null && s.cotaEmails < 20 ? 'vermelho' : 'verde') +
       kpi(d.usuarios.filter(function (u) { return u.ativo; }).length, 'Usuários ativos') +
-      kpi(d.usuarios.filter(function (u) { return u.ativo && !u.temSenha; }).length, 'Ativos sem senha criada', 'amarelo') + '</div>';
-    h += '<div id="tiCapacidade"><h3>Capacidade do sistema</h3><div class="carregando">Medindo…</div></div>';
-    h += '<h3>Usuários e senhas</h3><div class="info">Por segurança, as senhas são guardadas embaralhadas e <b>ninguém consegue vê-las</b>, nem a TI. ' +
+      kpi(d.usuarios.filter(function (u) { return !u.ativo; }).length, 'Inativos', 'cinza') +
+      kpi(d.usuarios.filter(function (u) { return u.ativo && !u.temSenha; }).length, 'Ativos sem senha criada', 'amarelo') +
+      kpi(d.usuarios.filter(function (u) { return u.temporaria; }).length, 'Com senha temporária', 'amarelo') + '</div>';
+    h += '<div class="info">Por segurança, as senhas são guardadas embaralhadas e <b>ninguém consegue vê-las</b>, nem a TI. ' +
       'Para ajudar alguém que esqueceu a senha, use <b>Senha temporária</b> (você passa a senha à pessoa e ela troca no primeiro login) ou <b>Enviar link</b>.</div>';
     h += '<div class="rolagem" style="margin-top:10px"><table><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Acesso</th><th>Senha</th><th>Último acesso</th><th>Ações</th></tr>' +
       d.usuarios.map(function (u) {
@@ -582,14 +585,7 @@
           '<button class="btn claro fino" data-ti="sair" data-email="' + esc(u.email) + '">Desconectar</button>' +
           '<button class="btn claro fino" data-ti="desb" data-email="' + esc(u.email) + '">Desbloquear</button></div></td></tr>';
       }).join('') + '</table></div>';
-    h += '<h3>Saúde do sistema</h3><div class="info">Rotina de hora em hora: <b>' + esc(s.ultimaHoraria) + '</b> · Rotina diária: <b>' + esc(s.ultimaDiaria) + '</b><br>' +
-      'Gatilhos ativos: ' + esc(s.gatilhos.join(', ') || 'nenhum') + '<br>Link do app: ' + esc(s.linkApp || 'não configurado') + '</div>';
-    h += s.problemas.length ? '<div class="lista" style="margin-top:8px">' + s.problemas.map(function (p) { return '<div class="cartao Atrasado" style="cursor:default"><div class="t">' + esc(p) + '</div></div>'; }).join('') + '</div>'
-      : '<div class="vazio">Nenhum problema encontrado. ✔</div>';
-    if (s.erros.length) h += '<h3>Últimos erros registrados</h3><div class="rolagem"><table><tr><th>Quando</th><th>Etapa</th><th>Erro</th></tr>' +
-      s.erros.map(function (e) { return '<tr><td>' + esc(e.quando) + '</td><td>' + esc(e.etapa) + '</td><td>' + esc(e.msg) + '</td></tr>'; }).join('') + '</table></div>';
     $('conteudo').innerHTML = h;
-    carregarCapacidade();
     Array.prototype.forEach.call(document.querySelectorAll('[data-ti]'), function (b) {
       b.onclick = function () {
         const email = b.getAttribute('data-email'), acao = b.getAttribute('data-ti');
@@ -608,6 +604,68 @@
         }).catch(function (e) { b.disabled = false; aviso(msgErro(e), true); });
       };
     });
+  }
+
+  /* ---------- Saúde e capacidade (Área de TI) ---------- */
+  function telaTISaude(d) {
+    const s = d.sistema;
+    let h = '<div class="barra"><h1>Saúde e capacidade</h1><button class="btn claro fino" id="btnRever">↻ Rodar o teste agora</button></div>';
+    h += '<div class="kpis">' +
+      kpi(s.problemas.length, 'Pontos de atenção', s.problemas.length ? 'vermelho' : 'verde') +
+      kpi(s.cotaEmails === null ? '–' : s.cotaEmails, 'E-mails que ainda dá para enviar hoje', s.cotaEmails !== null && s.cotaEmails < 20 ? 'vermelho' : 'verde') +
+      kpi(s.gatilhos.length, 'Gatilhos ativos', s.gatilhos.length >= 2 ? 'verde' : 'vermelho') +
+      kpi(s.erros.length, 'Erros registrados', s.erros.length ? 'amarelo' : 'verde') + '</div>';
+    h += '<h3>Automação</h3><div class="info">Rotina de hora em hora: <b>' + esc(s.ultimaHoraria) + '</b> · Rotina diária: <b>' + esc(s.ultimaDiaria) + '</b><br>' +
+      'Gatilhos: ' + esc(s.gatilhos.join(', ') || 'nenhum') + '<br>Link do app: ' + esc(s.linkApp || 'não configurado') + '</div>';
+    h += '<h3>Pontos de atenção</h3>' + (s.problemas.length ? '<div class="lista">' + s.problemas.map(function (p) { return '<div class="cartao Atrasado" style="cursor:default"><div class="t">' + esc(p) + '</div></div>'; }).join('') + '</div>'
+      : '<div class="vazio">Nenhum problema encontrado. ✔</div>');
+    if (s.erros.length) h += '<h3>Últimos erros registrados</h3><div class="rolagem"><table><tr><th>Quando</th><th>Etapa</th><th>Erro</th></tr>' +
+      s.erros.map(function (e) { return '<tr><td>' + esc(e.quando) + '</td><td>' + esc(e.etapa) + '</td><td>' + esc(e.msg) + '</td></tr>'; }).join('') + '</table></div>';
+    h += '<div id="tiCapacidade"><h3>Capacidade do sistema</h3><div class="carregando">Medindo…</div></div>';
+    $('conteudo').innerHTML = h;
+    $('btnRever').onclick = function () { carregarAba(); };
+    carregarCapacidade();
+  }
+
+  /* ---------- Ferramentas (Área de TI) ---------- */
+  const FERRAMENTAS = [
+    { id: 'prazos', nome: 'Verificar prazos e enviar alertas', dica: 'O mesmo que a rotina diária faz com os alertas.' },
+    { id: 'resumo', nome: 'Enviar resumo ao coordenador', dica: 'Só envia se houver algo que precise dele.' },
+    { id: 'formularios', nome: 'Processar respostas dos formulários', dica: 'Pedidos e registros rápidos que ainda não entraram.' },
+    { id: 'emails', nome: 'Importar e-mails marcados', dica: 'Lê o marcador do Gmail configurado.' },
+    { id: 'pessoal', nome: 'Gerar prazos de pessoal', dica: 'Experiência, férias, ASO, retornos e capacitações.' },
+    { id: 'contratos', nome: 'Gerar prazos de contratos e certidões', dica: 'Renovações perto de vencer.' },
+    { id: 'recorrentes', nome: 'Gerar tarefas recorrentes', dica: 'Ocorrências do mês, trimestre ou ano.' },
+    { id: 'backup', nome: 'Fazer cópia de segurança agora', dica: 'Cópia .xlsx na pasta de backups do Drive.' },
+    { id: 'emailTeste', nome: 'Enviar e-mail de teste para mim', dica: 'Confere se o envio de e-mails está funcionando.' }
+  ];
+  function telaTIFerramentas(d) {
+    let h = '<div class="barra"><h1>Ferramentas</h1></div>';
+    h += '<div class="info">Rode na hora qualquer rotina do sistema, sem esperar o horário automático. Cada execução fica no Histórico de alterações.</div>';
+    h += '<div class="ferramentas">' + FERRAMENTAS.map(function (f) {
+      return '<div class="ferramenta"><div><b>' + esc(f.nome) + '</b><div class="dica">' + esc(f.dica) + '</div></div>' +
+        '<button class="btn fino" data-ferr="' + f.id + '">Rodar</button></div>';
+    }).join('') + '</div>';
+    h += '<div class="barra" style="margin-top:24px"><h3 style="margin:0">Histórico de alterações</h3>' +
+      '<input id="histBusca" placeholder="Filtrar por pessoa, aba, campo ou texto…" style="max-width:360px"></div>' +
+      '<div class="rolagem"><table id="tabHist"></table></div><div class="dica" id="histInfo"></div>';
+    $('conteudo').innerHTML = h;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ferr]'), function (b) {
+      b.onclick = function () {
+        b.disabled = true; const txt = b.textContent; b.textContent = 'Rodando…';
+        chamar('appFerramentaTI', S(), b.getAttribute('data-ferr')).then(function (msg) { b.disabled = false; b.textContent = txt; aviso(msg); })
+          .catch(function (e) { b.disabled = false; b.textContent = txt; aviso(msgErro(e), true); });
+      };
+    });
+    const desenhar = function () {
+      const t = $('histBusca').value.toLowerCase();
+      const lista = d.historico.filter(function (r) { return !t || r.join(' ').toLowerCase().indexOf(t) > -1; });
+      $('tabHist').innerHTML = '<tr><th>Quando</th><th>Quem</th><th>Aba</th><th>Onde</th><th>Campo</th><th>Antes</th><th>Depois</th></tr>' +
+        lista.slice(0, 200).map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('');
+      $('histInfo').textContent = 'Mostrando ' + Math.min(lista.length, 200) + ' de ' + lista.length + ' registro(s) (os 500 mais recentes).';
+    };
+    $('histBusca').oninput = desenhar;
+    desenhar();
   }
 
   /* ---------- Capacidade e arquivamento (Área de TI) ---------- */

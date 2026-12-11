@@ -288,3 +288,43 @@ function appDesbloquearTI(ctx, email) {
   CacheService.getScriptCache().remove('falhas:' + x.p.email);
   return true;
 }
+
+/* ================= FERRAMENTAS DA TI ================= */
+
+/** Histórico de alterações (os 500 mais recentes, do mais novo para o mais antigo). */
+function appHistoricoTI(ctx) {
+  const u = usuarioApp_(ctx);
+  exigir_(u, 'areaTI');
+  const aba = planilha_().getSheetByName('Histórico de alterações');
+  if (!aba || aba.getLastRow() < 2) return { historico: [] };
+  const n = Math.min(500, aba.getLastRow() - 1);
+  return { historico: aba.getRange(aba.getLastRow() - n + 1, 1, n, 7).getDisplayValues().reverse() };
+}
+
+/** Roda na hora uma rotina do sistema. */
+function appFerramentaTI(ctx, acao) {
+  const u = usuarioApp_(ctx);
+  exigir_(u, 'areaTI');
+  const rotinas = {
+    prazos: ['Verificar prazos e enviar alertas', function () { return verificarPrazos_(); }],
+    resumo: ['Enviar resumo ao coordenador', function () { return enviarResumoCoordenador_(); }],
+    formularios: ['Processar respostas dos formulários', function () { return processarFormularios_(); }],
+    emails: ['Importar e-mails marcados', function () { return importarEmails_(); }],
+    pessoal: ['Gerar prazos de pessoal', function () { return gerarPrazosPessoal_(); }],
+    contratos: ['Gerar prazos de contratos e certidões', function () { return gerarPrazosContratosCertidoes_(); }],
+    recorrentes: ['Gerar tarefas recorrentes', function () { return gerarTarefasRecorrentes_(); }],
+    backup: ['Cópia de segurança', function () { return fazerCopiaSeguranca_(); }],
+    emailTeste: ['E-mail de teste', function () {
+      MailApp.sendEmail({ to: u.email, name: 'Controle de Prazos', subject: 'Teste de e-mail do Controle de Prazos',
+        htmlBody: '<p style="font-family:Arial">Se você recebeu esta mensagem, o envio de e-mails do sistema está funcionando.</p>' });
+      return u.email;
+    }]
+  };
+  const r = rotinas[acao];
+  if (!r) throw new Error('Ferramenta desconhecida.');
+  let resultado;
+  try { resultado = r[1](); } catch (e) { registrarErro_(r[0] + ' (pela TI)', e); throw new Error(r[0] + ' falhou: ' + e.message); }
+  historicoApp_('Sistema', 'Área de TI', 'Rodou: ' + r[0], '', resultado === undefined || resultado === null ? 'ok' : String(resultado).slice(0, 200), u);
+  const detalhe = typeof resultado === 'number' ? ' (' + resultado + ' item(ns))' : (acao === 'emailTeste' ? ' Confira a caixa de ' + resultado + '.' : '');
+  return r[0] + ': concluído.' + detalhe;
+}
