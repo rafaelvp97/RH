@@ -4,7 +4,7 @@
 
   const estado = {
     ctx: null, sim: null, aba: null, dados: {}, filtros: { texto: '', resp: '', sit: '' }, rhBusca: '',
-    anoPainel: null, anoRH: null, anoMeu: null, cal: null, calResp: '', graficos: [], linkFeito: false, aus: null, filtradas: []
+    anoPainel: null, anoRH: null, anoMeu: null, anoChamados: null, cal: null, calResp: '', graficos: [], linkFeito: false, aus: null, filtradas: []
   };
   const $ = function (id) { return document.getElementById(id); };
   const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -388,7 +388,7 @@
     let p;
     if (aba === 'minhas') p = chamar('appMinhasDemandas', S());
     else if (aba === 'meupainel') p = chamar('appMeuPainel', S(), estado.anoMeu);
-    else if (aba === 'chamados') p = chamar('appPainelChamados', S());
+    else if (aba === 'chamados') p = chamar('appPainelChamados', S(), estado.anoChamados);
     else if (aba === 'meuschamados') p = chamar('appMeusChamados', S());
     else if (aba === 'ti') p = chamar('appAreaTI', S());
     else if (aba === 'painel') p = chamar('appPainel', S(), estado.anoPainel);
@@ -437,8 +437,22 @@
       kpi(d.atendimento.length, 'Em atendimento', 'amarelo') + kpi(d.resolvidos.length, 'Resolvidos nos últimos 30 dias', 'verde') + '</div>';
     h += '<div class="quadro">' +
       coluna('Novos', 'novos', d.novos, true) + coluna('Em atendimento', 'atend', d.atendimento, false) + coluna('Resolvidos', 'resol', d.resolvidos, false) + '</div>';
+    const g = d.graficos;
+    estado.anoChamados = g.ano;
+    h += '<div class="barra" style="margin-top:24px"><h3 style="margin:0">Como estão os chamados</h3><label style="margin:0;display:flex;gap:8px;align-items:center">Ano ' +
+      '<select id="anoChamados" style="width:auto">' + g.anos.map(function (a) { return '<option' + (a === g.ano ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select></label></div>';
+    h += '<div class="kpis">' + kpi(g.abertosAno, 'Abertos no ano') + kpi(g.resolvidosAno, 'Resolvidos no ano', 'verde') +
+      kpi(g.tempoMedio === null ? '–' : String(g.tempoMedio).replace('.', ',') + ' d', 'Tempo médio até resolver') +
+      kpi(g.pctNoPrazo === null ? '–' : g.pctNoPrazo + '%', 'Resolvidos no prazo', 'verde') + '</div>';
+    h += '<div class="graficos">' +
+      '<div class="grafico inteiro"><h4>Chamados abertos x resolvidos por mês</h4><div class="area"><canvas id="gChMes"></canvas></div></div>' +
+      '<div class="grafico"><h4>Resolvidos: no prazo x com atraso</h4><div class="area"><canvas id="gChPrazo"></canvas></div></div>' +
+      '<div class="grafico"><h4>Abertos no ano por prioridade</h4><div class="area"><canvas id="gChPrior"></canvas></div></div>' +
+      '<div class="grafico"><h4>Abertos no ano por área</h4><div class="area"><canvas id="gChArea"></canvas></div></div>' +
+      '<div class="grafico"><h4>Resolvidos no ano por responsável</h4><div class="area"><canvas id="gChResp"></canvas></div></div></div>';
     $('conteudo').innerHTML = h;
     ['novos', 'atend', 'resol'].forEach(function (id, i) { ligarCartoes($('col_' + id), [d.novos, d.atendimento, d.resolvidos][i]); });
+    graficosChamados(d.graficos);
     Array.prototype.forEach.call(document.querySelectorAll('[data-assumir]'), function (b) {
       b.onclick = function (e) {
         e.stopPropagation();
@@ -458,6 +472,45 @@
           (it.responsavel ? ' · <b>' + esc(it.responsavel) + '</b>' : '') + '</div>' +
           (comAssumir && it.podeGerir ? '<div><button class="btn fino" data-assumir="' + it.linha + '">Assumir</button></div>' : '') + '</div>';
       }).join('') : '<div class="vazio">Nada aqui.</div>') + '</div></div>';
+  }
+
+  function graficosChamados(g) {
+    if ($('anoChamados')) $('anoChamados').onchange = function () { estado.anoChamados = Number(this.value); carregarAba(); };
+    limparGraficos();
+    if (typeof Chart === 'undefined') {
+      Array.prototype.forEach.call(document.querySelectorAll('.grafico .area'), function (a) { a.innerHTML = '<div class="vazio">Não consegui carregar os gráficos.</div>'; });
+      return;
+    }
+    const barra = { borderRadius: 4, borderSkipped: 'start', maxBarThickness: 30, borderColor: '#fff', borderWidth: 1 };
+    const valor = { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#eceff3' }, border: { display: false } };
+    const dica = { backgroundColor: '#191919', padding: 10 };
+    const leg = { display: true, position: 'bottom', labels: { boxWidth: 12 } };
+    const vert = function (empilhado, legenda) {
+      return { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+        scales: { x: { stacked: !!empilhado, grid: { display: false } }, y: Object.assign({ stacked: !!empilhado }, valor) },
+        plugins: { legend: legenda ? leg : { display: false }, tooltip: dica } };
+    };
+    const horiz = { responsive: true, maintainAspectRatio: false, indexAxis: 'y', interaction: { mode: 'nearest', intersect: true },
+      scales: { x: valor, y: { grid: { display: false } } }, plugins: { legend: { display: false }, tooltip: dica } };
+    const vazio = function (l) { return l.length ? l : [{ nome: 'Nenhum no ano', total: 0 }]; };
+    estado.graficos.push(new Chart($('gChMes'), { type: 'bar', data: { labels: MESES_CURTOS, datasets: [
+      Object.assign({ label: 'Abertos', data: g.meses.map(function (m) { return m.abertos; }), backgroundColor: COR.azul }, barra),
+      Object.assign({ label: 'Resolvidos', data: g.meses.map(function (m) { return m.resolvidos; }), backgroundColor: COR.verde }, barra)
+    ] }, options: vert(false, true) }));
+    estado.graficos.push(new Chart($('gChPrazo'), { type: 'bar', data: { labels: MESES_CURTOS, datasets: [
+      Object.assign({ label: 'No prazo', data: g.meses.map(function (m) { return m.noPrazo; }), backgroundColor: COR.verde }, barra),
+      Object.assign({ label: 'Com atraso', data: g.meses.map(function (m) { return m.atraso; }), backgroundColor: COR.vermelho }, barra)
+    ] }, options: vert(true, true) }));
+    const pr = ['Alta', 'Média', 'Baixa'];
+    estado.graficos.push(new Chart($('gChPrior'), { type: 'bar', data: { labels: pr, datasets: [
+      Object.assign({ label: 'Chamados', data: pr.map(function (p) { return g.porPrioridade[p]; }), backgroundColor: [COR.vermelho, COR.amarelo, COR.cinza] }, barra)
+    ] }, options: horiz }));
+    estado.graficos.push(new Chart($('gChArea'), { type: 'bar', data: { labels: vazio(g.porArea).map(function (x) { return x.nome; }), datasets: [
+      Object.assign({ label: 'Chamados', data: vazio(g.porArea).map(function (x) { return x.total; }), backgroundColor: COR.azul }, barra)
+    ] }, options: horiz }));
+    estado.graficos.push(new Chart($('gChResp'), { type: 'bar', data: { labels: vazio(g.porResponsavel).map(function (x) { return x.nome; }), datasets: [
+      Object.assign({ label: 'Resolvidos', data: vazio(g.porResponsavel).map(function (x) { return x.total; }), backgroundColor: COR.verde }, barra)
+    ] }, options: horiz }));
   }
 
   /* ---------- Meus chamados (quem abre) ---------- */

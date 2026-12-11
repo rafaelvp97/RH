@@ -111,7 +111,7 @@ function appMeusChamados(ctx) {
 
 /* ================= ATENDER ================= */
 
-function appPainelChamados(ctx) {
+function appPainelChamados(ctx, ano) {
   const u = usuarioApp_(ctx);
   const areas = areasQueAtende_(u);
   if (!areas.length) throw new Error('Seu perfil não atende chamados.');
@@ -124,7 +124,45 @@ function appPainelChamados(ctx) {
     novos: todos.filter(function (it) { return it.aberto && !it.responsavel; }).sort(porPrazo_),
     atendimento: todos.filter(function (it) { return it.aberto && it.responsavel; }).sort(porPrazo_),
     resolvidos: todos.filter(function (it) { return !it.aberto && (it.concluido || it.recebido) >= limite; })
-      .sort(function (a, b) { return (a.concluido || '') < (b.concluido || '') ? 1 : -1; })
+      .sort(function (a, b) { return (a.concluido || '') < (b.concluido || '') ? 1 : -1; }),
+    graficos: graficosChamados_(todos, ano)
+  };
+}
+
+/** Números para os gráficos do painel de chamados, no ano escolhido. */
+function graficosChamados_(todos, ano) {
+  const anoAtual = Number(chaveData_(new Date()).slice(0, 4));
+  const anos = {}; anos[anoAtual] = true;
+  todos.forEach(function (it) { if (it.recebido) anos[Number(it.recebido.slice(0, 4))] = true; });
+  ano = Number(ano) || anoAtual;
+  const meses = [];
+  for (let m = 0; m < 12; m++) meses.push({ abertos: 0, resolvidos: 0, noPrazo: 0, atraso: 0 });
+  const porArea = {}, porPrioridade = { 'Alta': 0, 'Média': 0, 'Baixa': 0 }, porResponsavel = {};
+  let somaDias = 0, nDias = 0, noPrazo = 0, comPrazo = 0;
+  const dias = function (a, b) { return Math.max(0, Math.round((dataDeTexto_(b) - dataDeTexto_(a)) / 86400000)); };
+  todos.forEach(function (it) {
+    if (it.recebido && Number(it.recebido.slice(0, 4)) === ano) {
+      meses[Number(it.recebido.slice(5, 7)) - 1].abertos++;
+      porArea[it.area] = (porArea[it.area] || 0) + 1;
+      if (it.prioridade in porPrioridade) porPrioridade[it.prioridade]++;
+    }
+    if (!it.aberto && /conclu/i.test(it.status) && it.concluido && Number(it.concluido.slice(0, 4)) === ano) {
+      const m = meses[Number(it.concluido.slice(5, 7)) - 1];
+      m.resolvidos++;
+      if (it.prazo) { comPrazo++; if (it.concluido <= it.prazo) { m.noPrazo++; noPrazo++; } else m.atraso++; }
+      if (it.recebido) { somaDias += dias(it.recebido, it.concluido); nDias++; }
+      const r = it.responsavel || 'Sem responsável';
+      porResponsavel[r] = (porResponsavel[r] || 0) + 1;
+    }
+  });
+  const lista = function (o) { return Object.keys(o).map(function (k) { return { nome: k, total: o[k] }; }).sort(function (a, b) { return b.total - a.total; }); };
+  return {
+    ano: ano, anos: Object.keys(anos).map(Number).sort(), meses: meses,
+    porArea: lista(porArea), porPrioridade: porPrioridade, porResponsavel: lista(porResponsavel),
+    abertosAno: meses.reduce(function (t, m) { return t + m.abertos; }, 0),
+    resolvidosAno: meses.reduce(function (t, m) { return t + m.resolvidos; }, 0),
+    tempoMedio: nDias ? Math.round(10 * somaDias / nDias) / 10 : null,
+    pctNoPrazo: comPrazo ? Math.round(100 * noPrazo / comPrazo) : null
   };
 }
 
