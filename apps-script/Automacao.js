@@ -74,7 +74,7 @@ function onOpen() {
     .addToUi();
 }
 
-function ativarAutomacao() {
+function ativarAutomacao_() {
   const cfg = lerConfig_();
   const ui = SpreadsheetApp.getUi();
   if (!emailValido_(cfg.coordenador)) {
@@ -92,7 +92,7 @@ function ativarAutomacao() {
     '- Cópia de segurança toda segunda-feira.');
 }
 
-function desativarAutomacao() {
+function desativarAutomacao_() {
   removerGatilhos_(true);
   SpreadsheetApp.getUi().alert('Automação desativada. Nenhum e-mail será lido ou enviado.');
 }
@@ -104,27 +104,27 @@ function removerGatilhos_(incluirFormulario) {
   });
 }
 
-function rotinaHoraria() {
+function rotinaHoraria_() {
   const cfg = lerConfig_();
-  if (cfg.importarEmails) executar_('Importar e-mails', importarEmails);
-  executar_('Processar formulários', processarFormularios);
-  executar_('Avisar pedidos concluídos', avisarPedidosConcluidos);
+  if (cfg.importarEmails_) executar_('Importar e-mails', importarEmails_);
+  executar_('Processar formulários', processarFormularios_);
+  executar_('Avisar pedidos concluídos', avisarPedidosConcluidos_);
   PropertiesService.getScriptProperties().setProperty('ultimaHoraria', new Date().toISOString());
-  executar_('Teste de saúde', function () { verificarSaude(true); });
+  executar_('Teste de saúde', function () { verificarSaude_(true); });
 }
 
-function rotinaDiaria() {
+function rotinaDiaria_() {
   const cfg = lerConfig_();
-  if (cfg.importarEmails) executar_('Importar e-mails', importarEmails);
-  executar_('Gerar prazos de pessoal', gerarPrazosPessoal);
-  executar_('Gerar tarefas recorrentes', gerarTarefasRecorrentes);
-  executar_('Gerar prazos de contratos e certidões', gerarPrazosContratosCertidoes);
-  executar_('Verificar prazos e enviar alertas', verificarPrazos);
-  if (cfg.resumoDiario) executar_('Resumo do coordenador', enviarResumoCoordenador);
-  executar_('Lembrete de feriados', verificarCalendarioFeriados);
+  if (cfg.importarEmails_) executar_('Importar e-mails', importarEmails_);
+  executar_('Gerar prazos de pessoal', gerarPrazosPessoal_);
+  executar_('Gerar tarefas recorrentes', gerarTarefasRecorrentes_);
+  executar_('Gerar prazos de contratos e certidões', gerarPrazosContratosCertidoes_);
+  executar_('Verificar prazos e enviar alertas', verificarPrazos_);
+  if (cfg.resumoDiario) executar_('Resumo do coordenador', enviarResumoCoordenador_);
+  executar_('Lembrete de feriados', verificarCalendarioFeriados_);
   executar_('Atualizar listas dos formulários', atualizarOpcoesFormularios_);
-  if (new Date().getDay() === 1) executar_('Cópia de segurança', fazerCopiaSeguranca); // segunda-feira
-  if (cfg.relatorioMensal) executar_('Relatório mensal', enviarRelatorioMensal);
+  if (new Date().getDay() === 1) executar_('Cópia de segurança', fazerCopiaSeguranca_); // segunda-feira
+  if (cfg.relatorioMensal) executar_('Relatório mensal', enviarRelatorioMensal_);
   PropertiesService.getScriptProperties().setProperty('ultimaDiaria', new Date().toISOString());
 }
 
@@ -154,7 +154,7 @@ function registrarErro_(etapa, e) {
  * uma referência única na coluna "Referência (sistema)", para nunca ser criado duas vezes.
  * Linhas com "(exemplo)" no nome do colaborador são ignoradas.
  */
-function gerarPrazosPessoal() {
+function gerarPrazosPessoal_() {
   const cfg = lerConfig_();
   const ss = planilha_();
   const abaPessoas = ss.getSheetByName('Pessoas');
@@ -361,7 +361,7 @@ const PERGUNTAS = {
  * Cria o Google Forms de pedidos (ou atualiza as opções, se já existir), liga as
  * respostas a esta planilha e ativa o processamento imediato de cada envio.
  */
-function criarFormularioPedidos() {
+function criarFormularioPedidos_() {
   const ss = planilha_();
   const props = PropertiesService.getScriptProperties();
   const tipos = lerTiposPedido_();
@@ -397,7 +397,7 @@ function criarFormularioPedidos() {
 }
 
 /** Transforma cada resposta nova do formulário em uma demanda na aba Prazos. */
-function processarPedidos() {
+function processarPedidos_() {
   const aba = abaDoFormulario_('formPedidos', 'Pedidos (respostas)');
   if (!aba || aba.getLastRow() < 2) return 0;
   const cfg = lerConfig_();
@@ -461,7 +461,7 @@ function processarPedidos() {
 }
 
 /** Avisa o colaborador quando o pedido dele for marcado como Concluído. */
-function avisarPedidosConcluidos() {
+function avisarPedidosConcluidos_() {
   const aba = planilha_().getSheetByName(ABA_PRAZOS);
   if (aba.getLastRow() < 2) return 0;
   const linhas = aba.getRange(2, 1, aba.getLastRow() - 1, TOTAL_COLUNAS).getValues();
@@ -512,7 +512,7 @@ const TIPOS_DEMANDA = ['Licitação', 'Contrato', 'Documento / Certidão', 'Dema
  * Cria o formulário rápido da equipe (ou atualiza as listas de nomes, se já existir).
  * Serve para registrar em 30 segundos as demandas que chegam de boca, por WhatsApp ou telefone.
  */
-function criarFormularioEquipe() {
+function criarFormularioEquipe_() {
   const props = PropertiesService.getScriptProperties();
   let form = abrirFormulario_('formEquipe');
 
@@ -543,7 +543,7 @@ function criarFormularioEquipe() {
 }
 
 /** Transforma cada registro novo do formulário da equipe em uma demanda na aba Prazos. */
-function processarRegistrosEquipe() {
+function processarRegistrosEquipe_() {
   const aba = abaDoFormulario_('formEquipe', 'Registros da equipe (respostas)');
   if (!aba || aba.getLastRow() < 2) return 0;
 
@@ -596,12 +596,12 @@ function processarRegistrosEquipe() {
 }
 
 /** Processa as respostas dos dois formulários. Usa trava para nunca criar a mesma demanda duas vezes. */
-function processarFormularios() {
+function processarFormularios_() {
   const trava = LockService.getScriptLock();
   if (!trava.tryLock(30000)) return;
   try {
-    processarPedidos();
-    processarRegistrosEquipe();
+    processarPedidos_();
+    processarRegistrosEquipe_();
   } finally {
     trava.releaseLock();
   }
@@ -644,7 +644,7 @@ const INTERVALO_MESES = { 'Mensal': 1, 'Bimestral': 2, 'Trimestral': 3, 'Semestr
  * (dentro da antecedência da própria tarefa). Se o dia cair em fim de semana ou feriado,
  * o prazo vai para o dia útil anterior. Cada ocorrência é criada uma única vez.
  */
-function gerarTarefasRecorrentes() {
+function gerarTarefasRecorrentes_() {
   const aba = planilha_().getSheetByName('Tarefas recorrentes');
   if (!aba || aba.getLastRow() < 2) return 0;
   const cfg = lerConfig_();
@@ -710,7 +710,7 @@ function diaUtilAnterior_(data, feriados) {
 /* ================= RELATÓRIO MENSAL ================= */
 
 /** Envia o relatório do mês anterior uma única vez, a partir do dia 1º. */
-function enviarRelatorioMensal() {
+function enviarRelatorioMensal_() {
   const hoje = new Date();
   const inicioMesAtual = new Date(hoje.getFullYear(), hoje.getMonth(), 1, 12);
   const inicio = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1, 12);
@@ -723,7 +723,7 @@ function enviarRelatorioMensal() {
 }
 
 /** Pelo menu: envia o relatório do mês passado mesmo que já tenha sido enviado. */
-function enviarRelatorioMensalAgora() {
+function enviarRelatorioMensalAgora_() {
   const hoje = new Date();
   montarEEnviarRelatorio_(new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1, 12), new Date(hoje.getFullYear(), hoje.getMonth(), 1, 12));
   try { SpreadsheetApp.getUi().alert('Relatório do mês passado enviado.'); } catch (e) {}
@@ -896,8 +896,8 @@ function textoAnterior_(antigo, atual) {
 /* ================= TESTE DE SAÚDE ================= */
 
 /** Pelo menu: roda o teste e mostra o resultado na tela. */
-function verificarSaudeAgora() {
-  const problemas = verificarSaude(false);
+function verificarSaudeAgora_() {
+  const problemas = verificarSaude_(false);
   SpreadsheetApp.getUi().alert(problemas.length
     ? 'Foram encontrados ' + problemas.length + ' ponto(s) de atenção:\n\n- ' + problemas.join('\n- ') + '\n\nO detalhe também está na aba Manutenção.'
     : 'Tudo certo. A automação está rodando e não foram encontrados problemas.');
@@ -908,7 +908,7 @@ function verificarSaudeAgora() {
  * Atualiza o quadro "Status do sistema" na aba Manutenção e, se houver problema e
  * enviarAviso for verdadeiro, manda no máximo um e-mail por dia para quem faz a manutenção.
  */
-function verificarSaude(enviarAviso) {
+function verificarSaude_(enviarAviso) {
   const cfg = lerConfig_();
   const props = PropertiesService.getScriptProperties();
   const agora = new Date();
@@ -1081,7 +1081,7 @@ function referenciasExistentes_(abaPrazos) {
  * Salva a planilha inteira como .xlsx numa pasta do Drive e apaga as cópias mais
  * antigas, mantendo o número configurado. Roda sozinha toda segunda-feira.
  */
-function fazerCopiaSeguranca() {
+function fazerCopiaSeguranca_() {
   const cfg = lerConfig_();
   const ss = planilha_();
   const pastas = DriveApp.getFoldersByName(cfg.pastaCopias);
@@ -1111,7 +1111,7 @@ function fazerCopiaSeguranca() {
  * avisa o coordenador por e-mail. Repete no máximo uma vez por semana até a aba
  * ser atualizada. Fora de dezembro, não faz nada.
  */
-function verificarCalendarioFeriados() {
+function verificarCalendarioFeriados_() {
   const hoje = new Date();
   const mes = Number(Utilities.formatDate(hoje, fuso_(), 'M'));
   if (mes !== 12) return;
@@ -1186,7 +1186,7 @@ function onEdit(e) {
 
 /* ================= 1. ENTRADA AUTOMÁTICA PELOS E-MAILS ================= */
 
-function importarEmails() {
+function importarEmails_() {
   const cfg = lerConfig_();
   const regras = lerRegras_();
   const feriados = lerFeriados_();
@@ -1302,7 +1302,7 @@ function avisarNovaDemanda_(responsavel, d) {
  * - Marca para escalonamento as tarefas abertas perto do vencimento (vão para o resumo do coordenador).
  * Cada aviso sai uma vez por data de prazo. Se o prazo mudar, os avisos recomeçam.
  */
-function verificarPrazos() {
+function verificarPrazos_() {
   const cfg = lerConfig_();
   const aba = planilha_().getSheetByName(ABA_PRAZOS);
   const ultima = aba.getLastRow();
@@ -1358,7 +1358,7 @@ function verificarPrazos() {
  *  - demandas novas com prazo estimado, para ele conferir.
  * Se não houver nada, nenhum e-mail é enviado.
  */
-function enviarResumoCoordenador() {
+function enviarResumoCoordenador_() {
   const cfg = lerConfig_();
   if (!emailValido_(cfg.coordenador)) return;
 
@@ -1440,7 +1440,7 @@ function lerConfig_() {
     hora: (hora >= 0 && hora <= 23) ? hora : 7,
     copiarCoordenador: sim(v[5]),
     escalar: num(v[6], 1),
-    importarEmails: sim(v[7]),
+    importarEmails_: sim(v[7]),
     filtroEmails: String(v[8] || 'label:Prazos').trim(),
     responsavelPadrao: String(v[9] || '').trim(),
     responsavelRH: String(v[10] || '').trim(),
@@ -1634,3 +1634,38 @@ function normalizar_(s) {
 function encerrado_(status) { return /conclu|cancel/i.test(String(status)); }
 
 function emailValido_(e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e || '').trim()); }
+
+/* ================= PONTOS DE ENTRADA PROTEGIDOS ================= */
+/*
+ * O app web aceita qualquer visitante (a tela de login é do próprio app), e o Apps Script deixa
+ * a página chamar qualquer função sem _ no fim. Por isso, as funções do menu e dos gatilhos
+ * são só portas de entrada: as do menu exigem a planilha aberta, e as dos gatilhos exigem um
+ * gatilho de verdade deste projeto. O trabalho fica nas funções com _ no fim.
+ */
+
+/** Só passa quando chamada pelo menu da planilha (no app web e nos gatilhos não existe getUi). */
+function exigirPlanilha_() { SpreadsheetApp.getUi(); }
+
+/** Só passa quando é um gatilho instalado deste projeto (ou, se não for, pelo menu da planilha). */
+function exigirGatilhoOuPlanilha_(e) {
+  const id = e && e.triggerUid ? String(e.triggerUid) : '';
+  if (id && ScriptApp.getProjectTriggers().some(function (t) { return t.getUniqueId() === id; })) return;
+  exigirPlanilha_();
+}
+
+function ativarAutomacao() { exigirPlanilha_(); return ativarAutomacao_(); }
+function importarEmails() { exigirPlanilha_(); return importarEmails_(); }
+function verificarPrazos() { exigirPlanilha_(); return verificarPrazos_(); }
+function enviarResumoCoordenador() { exigirPlanilha_(); return enviarResumoCoordenador_(); }
+function gerarPrazosPessoal() { exigirPlanilha_(); return gerarPrazosPessoal_(); }
+function criarFormularioPedidos() { exigirPlanilha_(); return criarFormularioPedidos_(); }
+function criarFormularioEquipe() { exigirPlanilha_(); return criarFormularioEquipe_(); }
+function fazerCopiaSeguranca() { exigirPlanilha_(); return fazerCopiaSeguranca_(); }
+function gerarTarefasRecorrentes() { exigirPlanilha_(); return gerarTarefasRecorrentes_(); }
+function enviarRelatorioMensalAgora() { exigirPlanilha_(); return enviarRelatorioMensalAgora_(); }
+function verificarSaudeAgora() { exigirPlanilha_(); return verificarSaudeAgora_(); }
+function desativarAutomacao() { exigirPlanilha_(); return desativarAutomacao_(); }
+function rotinaHoraria(e) { exigirGatilhoOuPlanilha_(e); return rotinaHoraria_(e); }
+function rotinaDiaria(e) { exigirGatilhoOuPlanilha_(e); return rotinaDiaria_(e); }
+function processarFormularios(e) { exigirGatilhoOuPlanilha_(e); return processarFormularios_(e); }
+function processarPedidos(e) { exigirGatilhoOuPlanilha_(e); return processarPedidos_(e); }

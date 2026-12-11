@@ -16,11 +16,30 @@
     return String(s === null || s === undefined ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
+  /** Sessão + simulação, enviadas em toda chamada ao servidor. */
+  function S() { return { t: estado.token, sim: estado.sim }; }
   function chamar(fn) {
     const args = Array.prototype.slice.call(arguments, 1);
     return new Promise(function (ok, falha) {
-      google.script.run.withSuccessHandler(ok).withFailureHandler(falha)[fn].apply(null, args);
+      google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) {
+        const m = msgErro(e);
+        if (/^LOGIN:/.test(m)) { esquecerToken(); mostrarLogin(m.replace(/^LOGIN:\s*/, '')); }
+        falha(e);
+      })[fn].apply(null, args);
     });
+  }
+
+  /* ---------- login: guarda a sessão no navegador ---------- */
+  function lerToken() {
+    try { estado.token = localStorage.getItem('cp_sessao') || sessionStorage.getItem('cp_sessao') || ''; } catch (e) { estado.token = estado.token || ''; }
+  }
+  function guardarToken(token, lembrar) {
+    estado.token = token;
+    try { (lembrar ? localStorage : sessionStorage).setItem('cp_sessao', token); } catch (e) { /* sem armazenamento: vale até fechar a página */ }
+  }
+  function esquecerToken() {
+    estado.token = '';
+    try { localStorage.removeItem('cp_sessao'); sessionStorage.removeItem('cp_sessao'); } catch (e) {}
   }
   function aviso(msg, erro) {
     const a = $('aviso');
@@ -79,12 +98,13 @@
   /* ---------- início ---------- */
   function iniciar() {
     $('conteudo').innerHTML = '<div class="carregando">Carregando…</div>';
-    chamar('appContexto', estado.sim).then(function (ctx) {
+    chamar('appContexto', S()).then(function (ctx) {
       estado.ctx = ctx;
       const u = ctx.usuario;
       $('quem').innerHTML = esc(u.nome || u.email) + ' · <b>' + esc(u.perfil) + '</b>' +
         (u.simulando ? ' (simulação)' : '') +
         (ctx.linkPlanilha ? ' · <a style="color:#fff" href="' + esc(ctx.linkPlanilha) + '" target="_blank">planilha</a>' : '');
+      $('btnSair').hidden = false;
       if (ctx.simulacao) {
         $('simular').hidden = false;
         atualizarNomesSimulacao();
@@ -92,11 +112,86 @@
       desenharAbas();
       abrirLinkDoEmail();
     }).catch(function (e) {
+      if (/^LOGIN:/.test(msgErro(e))) return; // a tela de login já apareceu
       $('abas').innerHTML = '';
       $('quem').textContent = '';
-      $('conteudo').innerHTML = '<div class="vazio"><h1>Acesso não liberado</h1><p>' + esc(msgErro(e)) + '</p></div>';
+      $('conteudo').innerHTML = '<div class="vazio"><h1>Não foi possível abrir</h1><p>' + esc(msgErro(e)) + '</p></div>';
     });
   }
+
+  /* ---------- telas de entrada ---------- */
+  function limparTopo() {
+    fecharJanela(); limparGraficos();
+    $('abas').innerHTML = ''; $('simular').hidden = true; $('btnSair').hidden = true; $('quem').textContent = '';
+    estado.sim = null; estado.aba = null;
+  }
+  function mostrarLogin(mensagem, emailPadrao) {
+    limparTopo();
+    $('conteudo').innerHTML = '<div class="entrada"><h1>Entrar</h1><p class="dica">Use o e-mail cadastrado pelo coordenador e a sua senha.</p>' +
+      (mensagem ? '<div class="info alerta">' + esc(mensagem) + '</div>' : '') +
+      '<form id="fLogin"><label>E-mail</label><input id="lEmail" type="email" autocomplete="username" value="' + esc(emailPadrao || '') + '" required>' +
+      '<label>Senha</label><input id="lSenha" type="password" autocomplete="current-password" required>' +
+      '<label class="lembrar"><input type="checkbox" id="lLembrar"> Manter conectado neste aparelho por 30 dias</label>' +
+      '<button class="btn largo" id="lEntrar" type="submit">Entrar</button></form>' +
+      '<button class="link" id="lEsqueci" type="button">Primeiro acesso ou esqueci a senha</button></div>';
+    $('lEmail').focus();
+    $('fLogin').onsubmit = function (ev) {
+      ev.preventDefault();
+      const b = $('lEntrar'); b.disabled = true; b.textContent = 'Entrando…';
+      const lembrar = $('lLembrar').checked;
+      chamar('appLogin', $('lEmail').value, $('lSenha').value, lembrar).then(function (r) {
+        guardarToken(r.token, lembrar); iniciar();
+      }).catch(function (e) { b.disabled = false; b.textContent = 'Entrar'; aviso(msgErro(e), true); $('lSenha').value = ''; $('lSenha').focus(); });
+    };
+    $('lEsqueci').onclick = function () { mostrarPedirSenha($('lEmail').value); };
+  }
+  function mostrarPedirSenha(emailPadrao) {
+    limparTopo();
+    $('conteudo').innerHTML = '<div class="entrada"><h1>Criar ou trocar a senha</h1>' +
+      '<p class="dica">Digite seu e-mail. Se o seu acesso estiver liberado, você recebe um link para criar a senha.</p>' +
+      '<form id="fPedir"><label>E-mail</label><input id="pEmail" type="email" value="' + esc(emailPadrao || '') + '" required>' +
+      '<button class="btn largo" id="pEnviarLink" type="submit">Enviar o link</button></form>' +
+      '<button class="link" id="pVoltar" type="button">Voltar para o login</button></div>';
+    $('pEmail').focus();
+    $('fPedir').onsubmit = function (ev) {
+      ev.preventDefault();
+      const b = $('pEnviarLink'); b.disabled = true;
+      chamar('appPedirSenha', $('pEmail').value).then(function (msg) {
+        $('fPedir').outerHTML = '<div class="info">' + esc(msg) + '</div>';
+      }).catch(function (e) { b.disabled = false; aviso(msgErro(e), true); });
+    };
+    $('pVoltar').onclick = function () { mostrarLogin('', $('pEmail') ? $('pEmail').value : emailPadrao); };
+  }
+  function mostrarCriarSenha(codigo) {
+    limparTopo();
+    $('conteudo').innerHTML = '<div class="carregando">Conferindo o link…</div>';
+    chamar('appValidarCodigo', codigo).then(function (r) {
+      $('conteudo').innerHTML = '<div class="entrada"><h1>Criar sua senha</h1><p class="dica">Conta: <b>' + esc(r.email) + '</b></p>' +
+        '<form id="fSenha"><label>Nova senha</label><input id="sNova" type="password" autocomplete="new-password" required>' +
+        '<div class="dica">Pelo menos 8 caracteres, com letras e números.</div>' +
+        '<label>Repita a senha</label><input id="sRepete" type="password" autocomplete="new-password" required>' +
+        '<label class="lembrar"><input type="checkbox" id="sLembrar"> Manter conectado neste aparelho por 30 dias</label>' +
+        '<button class="btn largo" id="sSalvar" type="submit">Salvar e entrar</button></form></div>';
+      $('sNova').focus();
+      $('fSenha').onsubmit = function (ev) {
+        ev.preventDefault();
+        if ($('sNova').value !== $('sRepete').value) { aviso('As duas senhas não são iguais.', true); return; }
+        const b = $('sSalvar'); b.disabled = true;
+        const lembrar = $('sLembrar').checked;
+        chamar('appDefinirSenha', codigo, $('sNova').value, lembrar).then(function (t) {
+          guardarToken(t.token, lembrar);
+          aviso('Senha criada. Bem-vindo!');
+          iniciar();
+        }).catch(function (e) { b.disabled = false; aviso(msgErro(e), true); });
+      };
+    }).catch(function (e) { mostrarLogin(msgErro(e)); });
+  }
+  $('btnSair').onclick = function () {
+    const ctx = S();
+    esquecerToken();
+    chamar('appSair', ctx).catch(function () {});
+    mostrarLogin('Você saiu do app.');
+  };
 
   function atualizarNomesSimulacao() {
     const s = estado.ctx.simulacao;
@@ -114,10 +209,10 @@
   function abrirLinkDoEmail() {
     if (estado.linkFeito || !google.script.url) return;
     estado.linkFeito = true;
-    google.script.url.getLocation(function (loc) {
+    (function (fn) { if (estado.local) fn(estado.local); else google.script.url.getLocation(fn); })(function (loc) {
       const id = loc && loc.parameter && loc.parameter.d;
       if (!id) return;
-      chamar('appAbrirDemanda', estado.sim, id).then(janelaDemanda).catch(function (e) { aviso(msgErro(e), true); });
+      chamar('appAbrirDemanda', S(), id).then(janelaDemanda).catch(function (e) { aviso(msgErro(e), true); });
     });
   }
 
@@ -146,17 +241,17 @@
     $('conteudo').innerHTML = '<div class="carregando">Carregando…</div>';
     const aba = estado.aba;
     let p;
-    if (aba === 'minhas') p = chamar('appMinhasDemandas', estado.sim);
-    else if (aba === 'meupainel') p = chamar('appMeuPainel', estado.sim, estado.anoMeu);
-    else if (aba === 'painel') p = chamar('appPainel', estado.sim, estado.anoPainel);
+    if (aba === 'minhas') p = chamar('appMinhasDemandas', S());
+    else if (aba === 'meupainel') p = chamar('appMeuPainel', S(), estado.anoMeu);
+    else if (aba === 'painel') p = chamar('appPainel', S(), estado.anoPainel);
     else if (aba === 'calendario') {
       if (!estado.cal) { const h = new Date(); estado.cal = { ano: h.getFullYear(), mes: h.getMonth() + 1 }; }
-      p = chamar('appCalendario', estado.sim, estado.cal.ano, estado.cal.mes);
+      p = chamar('appCalendario', S(), estado.cal.ano, estado.cal.mes);
     }
-    else if (aba === 'rh') p = chamar('appRH', estado.sim, estado.anoRH);
-    else if (aba === 'contratos') p = chamar('appContratosCertidoes', estado.sim);
-    else if (aba === 'acessos') p = chamar('appAcessos', estado.sim);
-    else p = chamar('appMeusPedidos', estado.sim);
+    else if (aba === 'rh') p = chamar('appRH', S(), estado.anoRH);
+    else if (aba === 'contratos') p = chamar('appContratosCertidoes', S());
+    else if (aba === 'acessos') p = chamar('appAcessos', S());
+    else p = chamar('appMeusPedidos', S());
     p.then(function (d) {
       if (aba !== estado.aba) return;
       estado.dados[aba] = d;
@@ -484,7 +579,7 @@
         const m = { status: $('dStatus').value, obs: $('dObs').value };
         if (it.podeGerir) { m.prioridade = $('dPrior').value; m.responsavel = $('dResp').value; m.prazo = $('dPrazo').value; }
         this.disabled = true;
-        chamar('appAtualizarDemanda', estado.sim, it.linha, it.tarefa, m).then(function () {
+        chamar('appAtualizarDemanda', S(), it.linha, it.tarefa, m).then(function () {
           fecharJanela(); aviso('Demanda atualizada.'); carregarAba();
         }).catch(function (e) { $('dSalvar').disabled = false; aviso(msgErro(e), true); });
       };
@@ -493,7 +588,7 @@
       const texto = $('cTexto').value.trim();
       if (!texto) { aviso('Escreva o comentário.', true); return; }
       const b = this; b.disabled = true;
-      chamar('appComentar', estado.sim, it.linha, it.tarefa, texto).then(function (lt) {
+      chamar('appComentar', S(), it.linha, it.tarefa, texto).then(function (lt) {
         $('cTexto').value = ''; b.disabled = false; desenharLinhaTempo(lt); aviso('Comentário enviado.');
       }).catch(function (e) { b.disabled = false; aviso(msgErro(e), true); });
     };
@@ -506,13 +601,13 @@
       const leitor = new FileReader();
       leitor.onload = function () {
         const base64 = String(leitor.result).split(',')[1] || '';
-        chamar('appAnexar', estado.sim, it.linha, it.tarefa, { nome: f.name, tipo: f.type, base64: base64, comentario: $('cTexto').value })
+        chamar('appAnexar', S(), it.linha, it.tarefa, { nome: f.name, tipo: f.type, base64: base64, comentario: $('cTexto').value })
           .then(function (lt) { $('cTexto').value = ''; entrada.value = ''; desenharLinhaTempo(lt); aviso('Arquivo anexado.'); })
           .catch(function (e) { entrada.value = ''; aviso(msgErro(e), true); });
       };
       leitor.readAsDataURL(f);
     };
-    chamar('appDetalhes', estado.sim, it.linha, it.tarefa).then(function (d) { desenharLinhaTempo(d.linhaTempo); })
+    chamar('appDetalhes', S(), it.linha, it.tarefa).then(function (d) { desenharLinhaTempo(d.linhaTempo); })
       .catch(function (e) { $('linhaTempo').innerHTML = '<div class="dica">' + esc(msgErro(e)) + '</div>'; });
   }
 
@@ -532,7 +627,7 @@
 
   function baixarAnexo(id, botao) {
     botao.disabled = true;
-    chamar('appBaixarAnexo', estado.sim, id).then(function (a) {
+    chamar('appBaixarAnexo', S(), id).then(function (a) {
       botao.disabled = false;
       const bin = atob(a.base64); const bytes = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -563,7 +658,7 @@
         orgao: $('nOrgao').value, responsavel: $('nResp').value, prazo: $('nPrazo').value, obs: $('nObs').value };
       if (!d.tarefa.trim()) { aviso('Descreva o que precisa ser feito.', true); return; }
       this.disabled = true;
-      chamar('appNovaDemanda', estado.sim, d).then(function () {
+      chamar('appNovaDemanda', S(), d).then(function () {
         fecharJanela(); aviso('Demanda registrada.'); carregarAba();
       }).catch(function (e) { $('nSalvar').disabled = false; aviso(msgErro(e), true); });
     };
@@ -617,7 +712,7 @@
       if (!d.tipo) { aviso('Escolha o tipo de pedido.', true); return; }
       if (!d.descricao.trim()) { aviso('Descreva o pedido.', true); return; }
       this.disabled = true;
-      chamar('appNovoPedido', estado.sim, d).then(function (r) {
+      chamar('appNovoPedido', S(), d).then(function (r) {
         fecharJanela(); aviso('Pedido enviado. Resposta até ' + r.prazo + '.'); carregarAba();
       }).catch(function (e) { $('pEnviar').disabled = false; aviso(msgErro(e), true); });
     };
@@ -717,7 +812,7 @@
       if (!d.matricula.trim() || !d.nome.trim()) { aviso('Matrícula e nome são obrigatórios.', true); return; }
       d.matriculaOriginal = p ? p.matricula : '';
       this.disabled = true;
-      chamar('appSalvarPessoa', estado.sim, p ? p.linha : '', d).then(function () {
+      chamar('appSalvarPessoa', S(), p ? p.linha : '', d).then(function () {
         fecharJanela(); aviso('Cadastro salvo.'); carregarAba();
       }).catch(function (e) { $('pSalvar').disabled = false; aviso(msgErro(e), true); });
     };
@@ -740,7 +835,7 @@
     $('aSalvar').onclick = function () {
       const dados = { matricula: $('aMat').value, tipo: $('aTipo').value, inicio: $('aIni').value, previsao: $('aPrev').value, obs: $('aObs').value };
       this.disabled = true;
-      chamar('appNovoAfastamento', estado.sim, dados).then(function () {
+      chamar('appNovoAfastamento', S(), dados).then(function () {
         fecharJanela(); aviso('Afastamento registrado.'); carregarAba();
       }).catch(function (e) { $('aSalvar').disabled = false; aviso(msgErro(e), true); });
     };
@@ -772,7 +867,7 @@
       const d = dados();
       if (!d.linhas.length) { aviso('Nada para exportar.', true); return; }
       const b = this; b.disabled = true; aviso('Gerando o PDF…');
-      chamar('appExportarPdf', estado.sim, titulo, d.cab, d.linhas).then(function (base64) {
+      chamar('appExportarPdf', S(), titulo, d.cab, d.linhas).then(function (base64) {
         b.disabled = false;
         const bin = atob(base64); const bytes = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
@@ -815,7 +910,7 @@
     const alvo = estado.aus;
     $('ausTitulo').textContent = MESES[alvo.mes - 1] + ' de ' + alvo.ano;
     $('ausencias').innerHTML = '<div class="carregando">Carregando…</div>';
-    chamar('appAusencias', estado.sim, alvo.ano, alvo.mes).then(function (d) {
+    chamar('appAusencias', S(), alvo.ano, alvo.mes).then(function (d) {
       if (!$('ausencias') || d.ano !== estado.aus.ano || d.mes !== estado.aus.mes) return;
       desenharAusencias(d);
     }).catch(function (e) { if ($('ausencias')) $('ausencias').innerHTML = '<div class="vazio">' + esc(msgErro(e)) + '</div>'; });
@@ -953,7 +1048,7 @@
         responsavel: $('ceResp').value, antecedencia: $('ceAnt').value, site: $('ceSite').value, obs: $('ceObs').value, nomeOriginal: c ? c.nome : '' };
       if (!d.nome.trim()) { aviso('Informe o nome da certidão.', true); return; }
       this.disabled = true;
-      chamar('appSalvarCertidao', estado.sim, c ? c.linha : '', d).then(function () { fecharJanela(); aviso('Certidão salva.'); carregarAba(); })
+      chamar('appSalvarCertidao', S(), c ? c.linha : '', d).then(function () { fecharJanela(); aviso('Certidão salva.'); carregarAba(); })
         .catch(function (e) { $('ceSalvar').disabled = false; aviso(msgErro(e), true); });
     };
   }
@@ -989,7 +1084,7 @@
         encerrado: $('ctEnc').checked, obs: $('ctObs').value, numeroOriginal: c ? c.numero : '' };
       if (!d.numero.trim()) { aviso('Informe o número do contrato.', true); return; }
       this.disabled = true;
-      chamar('appSalvarContrato', estado.sim, c ? c.linha : '', d).then(function () { fecharJanela(); aviso('Contrato salvo.'); carregarAba(); })
+      chamar('appSalvarContrato', S(), c ? c.linha : '', d).then(function () { fecharJanela(); aviso('Contrato salvo.'); carregarAba(); })
         .catch(function (e) { $('ctSalvar').disabled = false; aviso(msgErro(e), true); });
     };
   }
@@ -1020,7 +1115,7 @@
         e.stopPropagation();
         const p = mapa[b.getAttribute('data-alt')];
         b.disabled = true;
-        chamar('appAtivarAcesso', estado.sim, p.linha, p.nome, !p.ativo).then(function () {
+        chamar('appAtivarAcesso', S(), p.linha, p.nome, !p.ativo).then(function () {
           aviso(p.ativo ? 'Acesso de ' + p.nome + ' desativado.' : 'Acesso de ' + p.nome + ' ativado. Ela recebeu o link por e-mail.'); carregarAba();
         }).catch(function (er) { b.disabled = false; aviso(msgErro(er), true); });
       };
@@ -1045,18 +1140,26 @@
       const d = { nome: $('acNome').value, email: $('acEmail').value, funcao: $('acFunc').value, perfil: $('acPerf').value,
         ativo: $('acAtivo').value === '1', nomeOriginal: p ? p.nome : '' };
       this.disabled = true;
-      chamar('appSalvarAcesso', estado.sim, p ? p.linha : '', d).then(function () { fecharJanela(); aviso('Acesso salvo.'); carregarAba(); })
+      chamar('appSalvarAcesso', S(), p ? p.linha : '', d).then(function () { fecharJanela(); aviso('Acesso salvo.'); carregarAba(); })
         .catch(function (e) { $('acSalvar').disabled = false; aviso(msgErro(e), true); });
     };
     if (p) $('acRem').onclick = function () {
       const b = this;
       if (b.getAttribute('data-confirmar') !== '1') { b.setAttribute('data-confirmar', '1'); b.textContent = 'Clique de novo para confirmar'; return; }
       b.disabled = true;
-      chamar('appRemoverAcesso', estado.sim, p.linha, p.nome).then(function () { fecharJanela(); aviso('Acesso removido.'); carregarAba(); })
+      chamar('appRemoverAcesso', S(), p.linha, p.nome).then(function () { fecharJanela(); aviso('Acesso removido.'); carregarAba(); })
         .catch(function (e) { b.disabled = false; aviso(msgErro(e), true); });
     };
   }
 
-  iniciar();
+  /* ---------- começo: link de senha, sessão guardada ou login ---------- */
+  lerToken();
+  google.script.url.getLocation(function (loc) {
+    estado.local = loc;
+    const codigo = loc && loc.parameter && loc.parameter.senha;
+    if (codigo) mostrarCriarSenha(codigo);
+    else if (estado.token) iniciar();
+    else mostrarLogin();
+  });
 })();
 </script>

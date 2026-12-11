@@ -11,6 +11,7 @@ Cada commit na branch `main` que mexe na pasta `apps-script/` publica o código 
 | `apps-script/Automacao.js` | Alertas, e-mails, prazos de pessoal, formulários, relatórios, histórico e teste de saúde |
 | `apps-script/WebApp.js` | Lado do servidor do app web: quem entra, o que cada perfil vê e pode alterar, painel e calendário |
 | `apps-script/Recursos.js` | Pedidos ao RH, comentários (linha do tempo) e anexos |
+| `apps-script/Login.js` | Login próprio (e-mail e senha), primeiro acesso, esqueci a senha e sessões |
 | `apps-script/Gestao.js` | Contratos, certidões, acessos, gráficos e férias do RH, exportação em PDF |
 | `apps-script/Index.html`, `Estilo.html`, `App.html` | Telas do app web |
 | `apps-script/appsscript.json` | Configuração do projeto (fuso, quem acessa o app) |
@@ -25,6 +26,7 @@ Quem usa o app está na aba **Equipe**: coluna **Perfil no app** e coluna **Aces
 | Perfil | Vê |
 |---|---|
 | Coordenador | Controle geral: painel com gráficos, todas as demandas, calendário, contratos e certidões, RH e acessos. O e-mail do coordenador em Configurações já vira Coordenador |
+| TI | Por enquanto, o mesmo que Colaborador |
 | RH | Meu painel, minhas demandas, calendário, RH (colaboradores, férias, prazos de pessoal) e pedidos |
 | Colaborador | Meu painel (gráficos das próprias demandas), Minhas demandas, Calendário e Pedidos ao RH |
 | Manutenção | Tudo, e pode "ver como" outro perfil para testar. O e-mail de manutenção em Configurações já vira Manutenção |
@@ -73,14 +75,17 @@ No Apps Script: **Implantar > Nova implantação > tipo App da Web**.
 
 Copie o **ID da implantação** e cadastre o segredo `DEPLOYMENT_ID` no GitHub. A partir daí, cada commit atualiza o app e o link continua o mesmo. O link aparece na planilha em **Alertas de prazo > Abrir o app web**.
 
-## Quem pode acessar o app
+## Login e acesso ao app
 
-Em `apps-script/appsscript.json`, campo `webapp.access`:
+O app tem **tela de login própria** (e-mail + senha). Por isso o `appsscript.json` usa `"access": "ANYONE_ANONYMOUS"`: qualquer pessoa abre a página, mas só vê a tela de login. Todos os dados passam pela checagem de sessão no servidor.
 
-- `MYSELF`: só a conta dona (fase de testes, enquanto a planilha está na conta pessoal). Use o seletor **Ver como** para testar os outros perfis.
-- `DOMAIN`: todo mundo com e-mail da empresa no Google Workspace. **Use este quando a planilha passar para a conta da empresa.**
+- **Primeiro acesso:** o coordenador ativa a pessoa na aba Acessos; ela recebe um e-mail com o link para criar a senha (vale 48 h). Também dá para pedir pelo link "Primeiro acesso ou esqueci a senha".
+- **Senhas:** nunca ficam na planilha. Só um resumo (hash com sal) nas Propriedades do script.
+- **Sessão:** 6 horas sem uso, ou 30 dias com "Manter conectado".
+- **Proteções:** 5 senhas erradas bloqueiam o e-mail por 15 min; desativar ou remover a pessoa derruba as sessões dela.
+- **Funções do menu e dos gatilhos** só rodam pela planilha ou por um gatilho real do projeto (o app não consegue chamá-las).
 
-Depois de mudar, faça commit. Se o Google pedir, atualize também a implantação em **Implantar > Gerenciar implantações**.
+Se a empresa usar Google Workspace e o administrador bloquear apps abertos a "qualquer pessoa", troque para `"DOMAIN"`: o login próprio continua funcionando, e só entra quem tiver conta da empresa.
 
 ## Fluxo do dia a dia
 

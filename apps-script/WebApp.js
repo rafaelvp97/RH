@@ -15,7 +15,7 @@
  * as datas Recebido em / Concluído em, o Histórico de alterações e a linha do tempo.
  */
 
-const PERFIS_APP = ['Colaborador', 'RH', 'Coordenador', 'Manutenção'];
+const PERFIS_APP = ['Colaborador', 'TI', 'RH', 'Coordenador', 'Manutenção'];
 const STATUS_APP = ['Pendente', 'Em andamento', 'Concluído', 'Cancelado'];
 const PRIORIDADES_APP = ['Alta', 'Média', 'Baixa'];
 const VINCULOS_APP = ['CLT', 'Estagiário', 'Aprendiz', 'Temporário', 'PJ / Prestador', 'Terceirizado'];
@@ -74,13 +74,15 @@ function pessoaPorEmail_(email) {
 }
 
 /**
- * Descobre quem está usando o app e com qual perfil.
- * Hierarquia: Coordenador (controle geral) > RH > Colaborador. Manutenção vê tudo e pode "ver como".
- * `simular` ({perfil, nome}) só é aceito para quem é Manutenção.
+ * Descobre quem está usando o app (pela sessão do login) e com qual perfil.
+ * Hierarquia: Coordenador (controle geral) > RH > Colaborador e TI. Manutenção vê tudo e pode "ver como".
+ * `ctx` = { t: código da sessão, sim: {perfil, nome} }. A simulação só vale para quem é Manutenção.
+ * Erros que começam com "LOGIN:" fazem a tela voltar para o login.
  */
-function usuarioApp_(simular) {
-  const email = String(Session.getActiveUser().getEmail() || '').trim().toLowerCase();
-  if (!email) throw new Error('Não consegui identificar sua conta Google. Entre com o e-mail da empresa.');
+function usuarioApp_(ctx) {
+  const email = emailDaSessao_(ctx && ctx.t);
+  if (!email) throw new Error('LOGIN: Entre com seu e-mail e senha.');
+  const simular = ctx && ctx.sim;
   const cfg = lerConfig_();
   const equipe = lerEquipeApp_();
   const meu = equipe.filter(function (p) { return p.email === email; })[0];
@@ -91,8 +93,7 @@ function usuarioApp_(simular) {
   if (ehManut) perfil = 'Manutenção';
   else if (ehCoord) perfil = 'Coordenador';
   else if (meu && meu.ativo) perfil = meu.perfil;
-  else if (meu) throw new Error('Sua conta (' + email + ') ainda não foi ativada. Peça ao coordenador para ativar o seu acesso.');
-  else throw new Error('Seu e-mail (' + email + ') não está liberado. Peça ao coordenador para cadastrar e ativar o seu acesso.');
+  else throw new Error('LOGIN: O acesso de ' + email + ' não está ativo. Fale com o coordenador.');
 
   const u = {
     email: email, nome: meu ? meu.nome : '', equipe: !!meu,

@@ -17,7 +17,7 @@ const ANTECEDENCIA_CERTIDAO = 10;
 /* ================= AUTOMAÇÃO DIÁRIA ================= */
 
 /** Cria na aba Prazos a renovação de contratos e certidões que estão perto de vencer. */
-function gerarPrazosContratosCertidoes() {
+function gerarPrazosContratosCertidoes_() {
   const ss = planilha_();
   const abaPrazos = ss.getSheetByName(ABA_PRAZOS);
   const existentes = referenciasExistentes_(abaPrazos);
@@ -245,7 +245,8 @@ function appAcessos(simular) {
     aba.getRange(2, 1, aba.getLastRow() - 1, 5).getValues().forEach(function (r, i) {
       if (!String(r[0]).trim()) return;
       lista.push({ linha: i + 2, nome: String(r[0]).trim(), email: String(r[1] || ''), funcao: String(r[2] || ''),
-                   perfil: perfilNormal_(r[3]), ativo: String(r[4] || '').trim() === 'Ativo', abertas: abertas[String(r[0]).trim()] || 0 });
+                   perfil: perfilNormal_(r[3]), ativo: String(r[4] || '').trim() === 'Ativo', abertas: abertas[String(r[0]).trim()] || 0,
+                   temSenha: temSenha_(String(r[1] || '').trim()) });
     });
   }
   const cfg = lerConfig_();
@@ -293,7 +294,8 @@ function appSalvarAcesso(simular, linha, dados) {
     aba.getRange(linha, 1, 1, 5).setValues([[nome, email, String(d.funcao || '').trim(), perfil, ativo ? 'Ativo' : 'Inativo']]);
     historicoApp_('Equipe', nome, antes ? 'Acesso alterado' : 'Novo acesso',
       antes ? antes.email + ' / ' + antes.perfil + ' / ' + (antes.ativo ? 'Ativo' : 'Inativo') : '', email + ' / ' + perfil + ' / ' + (ativo ? 'Ativo' : 'Inativo'), u);
-    if (ativo && (!antes || !antes.ativo)) avisarAcessoAtivado_(nome, email, perfil);
+    if (antes && antes.email.toLowerCase() !== email) apagarSenha_(antes.email); // e-mail trocado: a senha antiga deixa de valer
+    if (ativo && (!antes || !antes.ativo || antes.email.toLowerCase() !== email)) avisarAcessoAtivado_(nome, email, perfil);
     return { linha: linha };
   } finally {
     trava.releaseLock();
@@ -309,16 +311,20 @@ function appAtivarAcesso(simular, linha, nomeConferido, ativo) {
   return appSalvarAcesso(simular, p.linha, { nome: p.nome, email: p.email, funcao: p.funcao, perfil: p.perfil, ativo: ativo === true, nomeOriginal: p.nome });
 }
 
-/** Avisa a pessoa que a conta dela foi ativada, com o link do app. */
+/** Avisa a pessoa que a conta dela foi ativada: link para criar a senha ou, se já tem, link do app. */
 function avisarAcessoAtivado_(nome, email, perfil) {
   const url = urlApp_();
   if (!emailValido_(email) || !url) return;
+  if (!temSenha_(email)) {
+    try { enviarLinkSenha_(email, nome, true); } catch (e) { registrarErro_('link de senha', e); }
+    return;
+  }
   try {
     MailApp.sendEmail({
       to: email, name: 'Controle de Prazos', subject: 'Seu acesso ao Controle de Prazos foi ativado',
       htmlBody: '<div style="font-family:Arial;font-size:14px"><p>Olá, ' + nome + '.</p>' +
         '<p>Seu acesso ao app <b>Controle de Prazos</b> foi ativado com o perfil <b>' + perfil + '</b>.</p>' +
-        '<p>Entre com este e-mail (' + email + ') e salve o link nos favoritos ou na tela inicial do celular.</p>' +
+        '<p>Entre com este e-mail (' + email + ') e a sua senha. Salve o link nos favoritos ou na tela inicial do celular.</p>' +
         botaoApp_('', 'Abrir o app') + '</div>'
     });
   } catch (e) { registrarErro_('aviso de acesso ativado', e); }
@@ -336,6 +342,7 @@ function appRemoverAcesso(simular, linha, nomeConferido) {
     if (p.email.toLowerCase() === u.email.toLowerCase() && !u.simulando) throw new Error('Você não pode remover o seu próprio acesso.');
     if (p.abertas) throw new Error(p.nome + ' tem ' + p.abertas + ' demanda(s) em aberto. Redistribua antes de remover.');
     planilha_().getSheetByName('Equipe').deleteRow(p.linha);
+    apagarSenha_(p.email);
     historicoApp_('Equipe', p.nome, 'Acesso removido', p.email + ' / ' + p.perfil, '', u);
     return true;
   } finally {
