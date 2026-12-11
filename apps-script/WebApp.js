@@ -153,6 +153,7 @@ function podeEditar_(u, it) { return podeGerir_(u, it) || ehDono_(u, it); }
 function appContexto(simular) {
   const u = usuarioApp_(simular);
   const novos = areasQueAtende_(u).length ? contarChamadosNovos_(u) : 0;
+  const aprova = temAprovacoes_(u);
   // A TI tem acesso a tudo no servidor, mas o menu dela mostra só a parte técnica.
   // Para ver as telas do negócio (painel do coordenador, contratos, RH), use "Ver como".
   const tecnico = u.perfil === 'TI';
@@ -169,17 +170,18 @@ function appContexto(simular) {
     contratos: pode_(u, 'contratos') && !tecnico,
     rh: pode_(u, 'rh') && !tecnico,
     pedidosrh: pode_(u, 'rh') && !tecnico,
+    aprovacoes: aprova,
     pedidos: u.equipe && emailValido_(u.emailPedidos) && !tecnico,
     acessos: pode_(u, 'acessos')
   };
-  const ordem = ['painel', 'chamados', 'meupainel', 'minhas', 'calendario', 'contratos', 'rh', 'pedidosrh', 'meuschamados', 'pedidos', 'ti', 'tisaude', 'tiferr', 'acessos'];
+  const ordem = ['painel', 'chamados', 'meupainel', 'minhas', 'calendario', 'aprovacoes', 'contratos', 'rh', 'pedidosrh', 'meuschamados', 'pedidos', 'ti', 'tisaude', 'tiferr', 'acessos'];
   const abas = ordem.filter(function (a) { return tem[a]; });
   const ehManut = ehSuporte_(u.perfilReal);
   return {
     usuario: u,
     abas: abas,
     simulacao: ehManut ? { equipe: lerEquipeApp_().map(function (p) { return p.nome; }) } : null,
-    contadores: { chamadosNovos: novos },
+    contadores: { chamadosNovos: novos, aprovacoes: aprova ? contarAprovacoes_(u) : 0 },
     areasChamado: Object.keys(AREAS_CHAMADO),
     trocarSenha: senhaTemporaria_(u.email),
     listas: {
@@ -426,7 +428,7 @@ function appCalendario(simular, ano, mes) {
   const itens = lerPrazosApp_().filter(function (it) {
     return it.prazo && it.prazo.slice(0, 7) === chave && it.status !== 'Cancelado' && podeVer_(u, it);
   }).map(function (it) { return publico_(it, u); });
-  return { ano: Number(ano), mes: Number(mes), itens: itens, todos: pode_(u, 'painel') };
+  return { ano: Number(ano), mes: Number(mes), itens: itens, todos: pode_(u, 'painel'), ausencias: ausenciasVisiveis_(u, Number(ano), Number(mes)) };
 }
 
 /* ================= ALTERAR UMA DEMANDA ================= */

@@ -14,6 +14,7 @@ Cada commit na branch `main` que mexe na pasta `apps-script/` publica o código 
 | `apps-script/Login.js` | Login próprio (e-mail e senha), primeiro acesso, esqueci a senha e sessões |
 | `apps-script/Chamados.js` | Chamados (tickets) para TI e Coordenação e a Área de TI |
 | `apps-script/Arquivo.js` | Capacidade do sistema e arquivamento anual |
+| `apps-script/Solicitacoes.js` | Férias (aprovação da chefia) e afastamentos (confirmação do RH) |
 | `apps-script/Gestao.js` | Contratos, certidões, acessos, gráficos e férias do RH, exportação em PDF |
 | `apps-script/Index.html`, `Estilo.html`, `App.html` | Telas do app web |
 | `apps-script/appsscript.json` | Configuração do projeto (fuso, quem acessa o app) |
@@ -88,6 +89,12 @@ O app tem **tela de login própria** (e-mail + senha). Por isso o `appsscript.js
 - **Funções do menu e dos gatilhos** só rodam pela planilha ou por um gatilho real do projeto (o app não consegue chamá-las).
 
 Se a empresa usar Google Workspace e o administrador bloquear apps abertos a "qualquer pessoa", troque para `"DOMAIN"`: o login próprio continua funcionando, e só entra quem tiver conta da empresa.
+
+## Férias e afastamentos
+
+Em **Meus pedidos ao RH** (menu do nome), o colaborador clica em **Solicitar férias** ou **Informar afastamento**. Fica registrado na aba **Solicitações**.
+- **Férias:** a chefia imediata (Pessoas, coluna *Gestor imediato*) recebe e-mail e aceita ou recusa na aba **Aprovações** (com contador). O RH recebe e-mail desde o pedido. Aceitas: entram na aba Afastamentos (calendário), o colaborador recebe "agendado" e é criado um pedido ao RH (emitir aviso, recibo e pagamento até 2 dias antes) que aparece em *Meus pedidos ao RH* e em *Pedidos ao RH*. Recusadas: o motivo vai por e-mail.
+- **Afastamentos:** o RH recebe e confirma ou recusa; a chefia é avisada. Confirmados entram na aba Afastamentos.
 
 ## Chamados
 

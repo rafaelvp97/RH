@@ -40,7 +40,8 @@ function appContadores(ctx) {
   const novos = lerPrazosApp_().filter(function (it) {
     return ehChamado_(it) && it.aberto && !it.responsavel && atendeArea_(u, areaDoChamado_(it));
   });
-  return { chamadosNovos: novos.length, ultimo: novos.length ? novos[novos.length - 1].processo + ' - ' + novos[novos.length - 1].tarefa.slice(0, 60) : '' };
+  return { chamadosNovos: novos.length, ultimo: novos.length ? novos[novos.length - 1].processo + ' - ' + novos[novos.length - 1].tarefa.slice(0, 60) : '',
+           aprovacoes: temAprovacoes_(u) ? contarAprovacoes_(u) : 0 };
 }
 
 /* ================= ABRIR E ACOMPANHAR ================= */
