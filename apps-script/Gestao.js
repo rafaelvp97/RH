@@ -252,7 +252,7 @@ function appAcessos(simular) {
   const cfg = lerConfig_();
   return {
     equipe: lista,
-    perfisPermitidos: u.perfil === 'Manutenção' ? PERFIS_APP : PERFIS_APP.filter(function (p) { return p !== 'Manutenção'; }),
+    perfisPermitidos: ehSuporte_(u.perfil) ? PERFIS_APP : PERFIS_APP.filter(function (p) { return !ehSuporte_(p); }),
     coordenador: cfg.coordenador, manutencao: cfg.emailManutencao
   };
 }
@@ -267,7 +267,7 @@ function appSalvarAcesso(simular, linha, dados) {
   const perfil = perfilNormal_(d.perfil);
   if (!nome) throw new Error('Informe o nome.');
   if (!emailValido_(email)) throw new Error('Informe um e-mail válido.');
-  if (perfil === 'Manutenção' && u.perfil !== 'Manutenção') throw new Error('Só quem é Manutenção pode dar o perfil Manutenção.');
+  if (ehSuporte_(perfil) && !ehSuporte_(u.perfil)) throw new Error('Só a TI pode dar os perfis TI e Manutenção.');
 
   const trava = LockService.getDocumentLock();
   trava.waitLock(20000);
@@ -284,7 +284,7 @@ function appSalvarAcesso(simular, linha, dados) {
     if (linha) {
       antes = atual.filter(function (p) { return p.linha === linha; })[0];
       if (!antes || antes.nome !== String(d.nomeOriginal || '')) throw new Error('Esta pessoa mudou na planilha. Atualize a tela.');
-      if (antes.perfil === 'Manutenção' && u.perfil !== 'Manutenção') throw new Error('Só quem é Manutenção altera esse acesso.');
+      if (ehSuporte_(antes.perfil) && !ehSuporte_(u.perfil)) throw new Error('Só a TI altera esse acesso.');
       if (antes.nome !== nome && antes.abertas) throw new Error(antes.nome + ' tem ' + antes.abertas + ' demanda(s) em aberto. Redistribua antes de mudar o nome.');
     } else {
       linha = proximaLinhaVazia_(aba);
@@ -338,7 +338,7 @@ function appRemoverAcesso(simular, linha, nomeConferido) {
   try {
     const p = appAcessos(simular).equipe.filter(function (x) { return x.linha === Number(linha); })[0];
     if (!p || p.nome !== String(nomeConferido)) throw new Error('Esta pessoa mudou na planilha. Atualize a tela.');
-    if (p.perfil === 'Manutenção' && u.perfil !== 'Manutenção') throw new Error('Só quem é Manutenção remove esse acesso.');
+    if (ehSuporte_(p.perfil) && !ehSuporte_(u.perfil)) throw new Error('Só a TI remove esse acesso.');
     if (p.email.toLowerCase() === u.email.toLowerCase() && !u.simulando) throw new Error('Você não pode remover o seu próprio acesso.');
     if (p.abertas) throw new Error(p.nome + ' tem ' + p.abertas + ' demanda(s) em aberto. Redistribua antes de remover.');
     planilha_().getSheetByName('Equipe').deleteRow(p.linha);

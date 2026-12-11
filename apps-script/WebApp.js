@@ -88,9 +88,11 @@ function usuarioApp_(ctx) {
   const meu = equipe.filter(function (p) { return p.email === email; })[0];
   const ehCoord = email === String(cfg.coordenador).toLowerCase();
   const ehManut = email === String(cfg.emailManutencao).toLowerCase() || (meu && meu.ativo && meu.perfil === 'Manutenção');
+  const ehTI = meu && meu.ativo && meu.perfil === 'TI';
 
   let perfil = '';
   if (ehManut) perfil = 'Manutenção';
+  else if (ehTI) perfil = 'TI';
   else if (ehCoord) perfil = 'Coordenador';
   else if (meu && meu.ativo) perfil = meu.perfil;
   else throw new Error('LOGIN: O acesso de ' + email + ' não está ativo. Fale com o coordenador.');
@@ -100,7 +102,7 @@ function usuarioApp_(ctx) {
     perfil: perfil, perfilReal: perfil, simulando: false,
     emailPedidos: email, pessoa: pessoaPorEmail_(email)
   };
-  if (simular && perfil === 'Manutenção' && PERFIS_APP.indexOf(simular.perfil) > -1 && simular.perfil !== 'Manutenção') {
+  if (simular && ehSuporte_(perfil) && PERFIS_APP.indexOf(simular.perfil) > -1 && !ehSuporte_(simular.perfil)) {
     u.perfil = simular.perfil;
     u.simulando = true;
     const p = equipe.filter(function (x) { return x.nome === simular.nome; })[0];
@@ -113,13 +115,18 @@ function usuarioApp_(ctx) {
   return u;
 }
 
+/** TI e Manutenção: acesso total, para arrumar e ajustar o sistema. */
+function ehSuporte_(perfil) { return perfil === 'TI' || perfil === 'Manutenção'; }
+
 function pode_(u, acao) {
+  if (ehSuporte_(u.perfil)) return true;
   const regras = {
-    painel: ['Coordenador', 'Manutenção'],
-    rh: ['RH', 'Coordenador', 'Manutenção'],
-    contratos: ['Coordenador', 'Manutenção'],
-    acessos: ['Coordenador', 'Manutenção'],
-    editarQualquerPrazo: ['Coordenador', 'Manutenção']
+    painel: ['Coordenador'],
+    rh: ['RH', 'Coordenador'],
+    contratos: ['Coordenador'],
+    acessos: ['Coordenador'],
+    editarQualquerPrazo: ['Coordenador'],
+    areaTI: []
   };
   return (regras[acao] || []).indexOf(u.perfil) > -1;
 }
@@ -133,9 +140,11 @@ function ehMeuPedido_(u, it) {
   return !!u.emailPedidos && it.ref.toLowerCase().indexOf('pd|' + u.emailPedidos.toLowerCase() + '|') === 0;
 }
 /** Pode mudar prazo, responsável e prioridade. */
-function podeGerir_(u, it) { return pode_(u, 'editarQualquerPrazo') || (u.perfil === 'RH' && it.tipo === TIPO_PESSOAL); }
+function podeGerir_(u, it) {
+  return pode_(u, 'editarQualquerPrazo') || (u.perfil === 'RH' && it.tipo === TIPO_PESSOAL) || (ehChamado_(it) && atendeArea_(u, areaDoChamado_(it)));
+}
 /** Pode ver a demanda, comentar e anexar. */
-function podeVer_(u, it) { return podeGerir_(u, it) || ehDono_(u, it) || ehMeuPedido_(u, it); }
+function podeVer_(u, it) { return podeGerir_(u, it) || ehDono_(u, it) || ehMeuPedido_(u, it) || ehMeuChamado_(u, it); }
 /** Pode mudar status e observações. */
 function podeEditar_(u, it) { return podeGerir_(u, it) || ehDono_(u, it); }
 
@@ -143,7 +152,11 @@ function podeEditar_(u, it) { return podeGerir_(u, it) || ehDono_(u, it); }
 
 function appContexto(simular) {
   const u = usuarioApp_(simular);
+  const novos = areasQueAtende_(u).length ? contarChamadosNovos_(u) : 0;
   const tem = {
+    chamados: areasQueAtende_(u).length > 0,
+    meuschamados: u.equipe,
+    ti: pode_(u, 'areaTI'),
     painel: pode_(u, 'painel'),
     meupainel: u.equipe,
     minhas: u.equipe,
@@ -153,13 +166,16 @@ function appContexto(simular) {
     pedidos: u.equipe && emailValido_(u.emailPedidos),
     acessos: pode_(u, 'acessos')
   };
-  const ordem = ['painel', 'meupainel', 'minhas', 'calendario', 'contratos', 'rh', 'pedidos', 'acessos'];
+  const ordem = ['painel', 'chamados', 'meupainel', 'minhas', 'calendario', 'contratos', 'rh', 'meuschamados', 'pedidos', 'acessos', 'ti'];
   const abas = ordem.filter(function (a) { return tem[a]; });
-  const ehManut = u.perfilReal === 'Manutenção';
+  const ehManut = ehSuporte_(u.perfilReal);
   return {
     usuario: u,
     abas: abas,
     simulacao: ehManut ? { equipe: lerEquipeApp_().map(function (p) { return p.nome; }) } : null,
+    contadores: { chamadosNovos: novos },
+    areasChamado: Object.keys(AREAS_CHAMADO),
+    trocarSenha: senhaTemporaria_(u.email),
     listas: {
       tipos: TIPOS_DEMANDA, status: STATUS_APP, prioridades: PRIORIDADES_APP,
       responsaveis: lerEquipeApp_().map(function (p) { return p.nome; }),
@@ -222,6 +238,8 @@ function publico_(it, u) {
   c.podeEditar = podeEditar_(u, it);
   c.podeGerir = podeGerir_(u, it);
   c.ehPedido = it.ref.indexOf('PD|') === 0;
+  c.ehChamado = ehChamado_(it);
+  if (c.ehChamado) c.area = areaDoChamado_(it);
   return c;
 }
 
@@ -440,6 +458,10 @@ function appAtualizarDemanda(simular, linha, tarefaConferida, mudancas) {
       mudou.push('Status: ' + atual.status + ' → ' + m.status);
       const concluido = /conclu/i.test(m.status);
       if (concluido && !atual.concluido) aba.getRange(linha, COL.CONCLUIDO).setValue(hoje);
+      if (ehChamado_(atual) && (concluido || m.status === 'Cancelado')) {
+        avisarAutorChamado_(atual, concluido ? 'Seu chamado foi resolvido por ' + (u.nome || u.email) + '. Se ainda tiver algum problema, comente no próprio chamado.'
+          : 'Seu chamado foi cancelado por ' + (u.nome || u.email) + '. Veja o motivo nos comentários.');
+      }
       if (!concluido && atual.concluido) aba.getRange(linha, COL.CONCLUIDO).clearContent();
     }
     if (m.obs !== undefined && String(m.obs).trim() !== atual.obs && (String(m.obs).trim() || atual.obs)) {

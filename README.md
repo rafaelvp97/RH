@@ -12,6 +12,7 @@ Cada commit na branch `main` que mexe na pasta `apps-script/` publica o código 
 | `apps-script/WebApp.js` | Lado do servidor do app web: quem entra, o que cada perfil vê e pode alterar, painel e calendário |
 | `apps-script/Recursos.js` | Pedidos ao RH, comentários (linha do tempo) e anexos |
 | `apps-script/Login.js` | Login próprio (e-mail e senha), primeiro acesso, esqueci a senha e sessões |
+| `apps-script/Chamados.js` | Chamados (tickets) para TI e Coordenação e a Área de TI |
 | `apps-script/Gestao.js` | Contratos, certidões, acessos, gráficos e férias do RH, exportação em PDF |
 | `apps-script/Index.html`, `Estilo.html`, `App.html` | Telas do app web |
 | `apps-script/appsscript.json` | Configuração do projeto (fuso, quem acessa o app) |
@@ -26,7 +27,7 @@ Quem usa o app está na aba **Equipe**: coluna **Perfil no app** e coluna **Aces
 | Perfil | Vê |
 |---|---|
 | Coordenador | Controle geral: painel com gráficos, todas as demandas, calendário, contratos e certidões, RH e acessos. O e-mail do coordenador em Configurações já vira Coordenador |
-| TI | Por enquanto, o mesmo que Colaborador |
+| TI | Acesso total (igual a Manutenção), Área de TI (usuários, senhas temporárias, saúde do sistema) e atendimento de chamados |
 | RH | Meu painel, minhas demandas, calendário, RH (colaboradores, férias, prazos de pessoal) e pedidos |
 | Colaborador | Meu painel (gráficos das próprias demandas), Minhas demandas, Calendário e Pedidos ao RH |
 | Manutenção | Tudo, e pode "ver como" outro perfil para testar. O e-mail de manutenção em Configurações já vira Manutenção |
@@ -86,6 +87,10 @@ O app tem **tela de login própria** (e-mail + senha). Por isso o `appsscript.js
 - **Funções do menu e dos gatilhos** só rodam pela planilha ou por um gatilho real do projeto (o app não consegue chamá-las).
 
 Se a empresa usar Google Workspace e o administrador bloquear apps abertos a "qualquer pessoa", troque para `"DOMAIN"`: o login próprio continua funcionando, e só entra quem tiver conta da empresa.
+
+## Chamados
+
+Qualquer usuário abre um chamado para **TI** ou **Coordenação** (aba Meus chamados). Ele vira uma linha na aba Prazos (Tipo *Chamado*, "Chamado #0001"), sem responsável. Quem atende a área vê no **Painel de chamados** (contador vermelho na aba, aviso a cada minuto) e clica em **Assumir**. Quem abriu recebe e-mail ao ser assumido, a cada comentário e quando é resolvido. Prazo: Alta 1, Média 3, Baixa 5 dias úteis. As áreas ficam em `AREAS_CHAMADO`, no `Chamados.js`.
 
 ## Fluxo do dia a dia
 

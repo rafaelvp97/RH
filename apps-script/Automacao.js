@@ -506,7 +506,7 @@ const PERGUNTAS_EQUIPE = {
   responsavel: 'Quem vai fazer', prazo: 'Para quando', prioridade: 'Prioridade'
 };
 const NINGUEM_AINDA = 'Ainda não sei (o coordenador decide)';
-const TIPOS_DEMANDA = ['Licitação', 'Contrato', 'Documento / Certidão', 'Demanda interna', 'Gestão de pessoas'];
+const TIPOS_DEMANDA = ['Licitação', 'Contrato', 'Documento / Certidão', 'Demanda interna', 'Gestão de pessoas', 'Chamado'];
 
 /**
  * Cria o formulário rápido da equipe (ou atualiza as listas de nomes, se já existir).
@@ -1314,6 +1314,8 @@ function verificarPrazos_() {
   linhas.forEach(function (l, i) {
     const prazo = l[COL.PRAZO - 1];
     if (!(prazo instanceof Date) || encerrado_(l[COL.STATUS - 1])) return;
+    // Chamado ainda sem responsável: quem atende a área já vê no painel de chamados
+    if (String(l[COL.REFERENCIA - 1]).indexOf('TK|') === 0 && !String(l[COL.RESPONSAVEL - 1]).trim()) return;
     garantirReferencia_(aba, i + 2, l);
 
     const dias = diasAte_(prazo);

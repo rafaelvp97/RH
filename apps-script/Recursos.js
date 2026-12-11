@@ -79,7 +79,7 @@ function appComentar(simular, linha, tarefaConferida, texto) {
 function avisarComentario_(it, u, acao, texto) {
   const destinos = [];
   const ehPedido = it.ref.indexOf('PD|') === 0;
-  const solicitante = ehPedido ? it.ref.split('|')[1] : '';
+  const solicitante = ehPedido ? it.ref.split('|')[1] : (ehChamado_(it) ? autorDoChamado_(it) : '');
   const emailResp = it.responsavel ? emailDoResponsavel_(it.responsavel) : '';
   const quemEscreveu = String(u.email).toLowerCase();
   if (emailValido_(emailResp) && emailResp.toLowerCase() !== quemEscreveu && !(u.equipe && ehDono_(u, it))) destinos.push(emailResp);

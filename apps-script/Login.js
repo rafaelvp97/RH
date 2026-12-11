@@ -20,25 +20,32 @@ function emailDaSessao_(token) {
   token = String(token || '');
   if (!/^[a-f0-9]{32,64}$/.test(token)) return '';
   const cache = CacheService.getScriptCache();
-  let email = cache.get('sess:' + token);
-  if (!email) {
-    const longa = PropertiesService.getScriptProperties().getProperty('sessl:' + token);
+  const props = PropertiesService.getScriptProperties();
+  let s = null;
+  try { s = JSON.parse(cache.get('sess:' + token) || 'null'); } catch (e) { s = null; }
+  if (!s) {
+    const longa = props.getProperty('sessl:' + token);
     if (longa) {
       const d = JSON.parse(longa);
-      if (d.exp > Date.now()) email = d.email;
-      else PropertiesService.getScriptProperties().deleteProperty('sessl:' + token);
+      if (d.exp > Date.now()) s = { e: d.email, c: d.criada || 0 };
+      else props.deleteProperty('sessl:' + token);
     }
   }
-  if (email) cache.put('sess:' + token, email, SESSAO_SEGUNDOS); // renova a cada uso
-  return email || '';
+  if (!s) return '';
+  // Sessões criadas antes de um "desconectar" (troca de senha, TI, acesso desativado) não valem mais
+  const corte = Number(props.getProperty('corte:' + s.e) || 0);
+  if (s.c <= corte) { cache.remove('sess:' + token); props.deleteProperty('sessl:' + token); return ''; }
+  cache.put('sess:' + token, JSON.stringify(s), SESSAO_SEGUNDOS); // renova a cada uso
+  return s.e;
 }
 
 function criarSessao_(email, lembrar) {
   const token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
-  CacheService.getScriptCache().put('sess:' + token, email, SESSAO_SEGUNDOS);
+  const criada = Date.now() + 1; // sempre depois de um "desconectar" feito no mesmo instante
+  CacheService.getScriptCache().put('sess:' + token, JSON.stringify({ e: email, c: criada }), SESSAO_SEGUNDOS);
   if (lembrar) {
     PropertiesService.getScriptProperties().setProperty('sessl:' + token,
-      JSON.stringify({ email: email, exp: Date.now() + SESSAO_LONGA_DIAS * 86400000 }));
+      JSON.stringify({ email: email, criada: criada, exp: criada + SESSAO_LONGA_DIAS * 86400000 }));
   }
   limparSessoesVencidas_();
   return token;
@@ -53,9 +60,10 @@ function limparSessoesVencidas_() {
   });
 }
 
-/** Encerra todas as sessões longas de um e-mail (troca de senha, acesso removido). */
+/** Desconecta a pessoa de todos os aparelhos (troca de senha, TI, acesso removido). */
 function encerrarSessoesDe_(email) {
   const props = PropertiesService.getScriptProperties();
+  props.setProperty('corte:' + email, String(Date.now()));
   const todas = props.getProperties();
   Object.keys(todas).forEach(function (k) {
     if (k.indexOf('sessl:') !== 0) return;
@@ -73,10 +81,10 @@ function resumoSenha_(senha, sal) {
   return h;
 }
 
-function guardarSenha_(email, senha) {
+function guardarSenha_(email, senha, temporaria) {
   const sal = Utilities.getUuid();
   PropertiesService.getScriptProperties().setProperty('senha:' + email,
-    JSON.stringify({ sal: sal, hash: resumoSenha_(senha, sal), quando: new Date().toISOString() }));
+    JSON.stringify({ sal: sal, hash: resumoSenha_(senha, sal), quando: new Date().toISOString(), temporaria: temporaria === true }));
 }
 
 function temSenha_(email) { return !!PropertiesService.getScriptProperties().getProperty('senha:' + String(email).toLowerCase()); }
@@ -100,9 +108,16 @@ function perfilDoEmail_(email) {
   if (!emailValido_(email)) return '';
   const cfg = lerConfig_();
   if (email === String(cfg.emailManutencao).toLowerCase()) return 'Manutenção';
-  if (email === String(cfg.coordenador).toLowerCase()) return 'Coordenador';
   const p = lerEquipeApp_().filter(function (x) { return x.email === email; })[0];
+  if (p && p.ativo && p.perfil === 'TI') return 'TI';
+  if (email === String(cfg.coordenador).toLowerCase()) return 'Coordenador';
   return p && p.ativo ? p.perfil : '';
+}
+
+/** Senha temporária (criada pela TI): a pessoa precisa trocar no próximo login. */
+function senhaTemporaria_(email) {
+  const v = PropertiesService.getScriptProperties().getProperty('senha:' + String(email).toLowerCase());
+  try { return !!(v && JSON.parse(v).temporaria); } catch (e) { return false; }
 }
 
 /* ================= CÓDIGOS DE USO ÚNICO (primeiro acesso e esqueci a senha) ================= */
@@ -164,7 +179,22 @@ function appLogin(email, senha, lembrar) {
     throw new Error(generico);
   }
   cache.remove(chaveFalhas);
-  return { token: criarSessao_(email, lembrar === true) };
+  PropertiesService.getScriptProperties().setProperty('ultimo:' + email, new Date().toISOString());
+  return { token: criarSessao_(email, lembrar === true), trocarSenha: d.temporaria === true };
+}
+
+/** Troca de senha de quem já está logado (obrigatória depois de uma senha temporária). */
+function appTrocarSenha(ctx, atual, nova) {
+  const u = usuarioApp_(ctx);
+  const email = u.email;
+  const v = PropertiesService.getScriptProperties().getProperty('senha:' + email);
+  const d = v ? JSON.parse(v) : null;
+  if (!d || resumoSenha_(String(atual || ''), d.sal) !== d.hash) throw new Error('A senha atual não confere.');
+  validarRegrasSenha_(nova);
+  if (String(nova) === String(atual)) throw new Error('A nova senha precisa ser diferente da atual.');
+  guardarSenha_(email, String(nova), false);
+  encerrarSessoesDe_(email);
+  return { token: criarSessao_(email, false) };
 }
 
 function appSair(ctx) {
@@ -208,6 +238,7 @@ function appDefinirSenha(codigo, senha, lembrar) {
     encerrarSessoesDe_(d.email);
     guardarSenha_(d.email, String(senha));
     CacheService.getScriptCache().remove('falhas:' + d.email);
+    PropertiesService.getScriptProperties().setProperty('ultimo:' + d.email, new Date().toISOString());
   } finally {
     trava.releaseLock();
   }

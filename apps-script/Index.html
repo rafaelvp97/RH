@@ -9,16 +9,15 @@
 <body>
   <header class="topo">
     <div class="marca">Controle de Prazos</div>
-    <div class="quem"><span id="quem">Carregando…</span> <button class="sair" id="btnSair" hidden>Sair</button></div>
+    <div class="quem"><span id="quem">Carregando…</span> <button class="sair" id="btnSenha" hidden>Trocar senha</button><button class="sair" id="btnSair" hidden>Sair</button></div>
   </header>
 
   <div class="simular" id="simular" hidden>
     <span>Ver como:</span>
     <select id="simPerfil">
-      <option value="">Meu perfil (Manutenção)</option>
+      <option value="" id="simMeu">Meu perfil</option>
       <option value="Coordenador">Coordenador</option>
       <option value="RH">RH</option>
-      <option value="TI">TI</option>
       <option value="Colaborador">Colaborador</option>
     </select>
     <select id="simNome"><option value="">(sem nome)</option></select>
