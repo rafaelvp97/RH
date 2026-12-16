@@ -128,3 +128,10 @@ Mudanças na **estrutura da planilha** (colunas, abas, listas) não passam pelo 
 | App não identifica o e-mail | Com `DOMAIN`, a pessoa precisa entrar com a conta da empresa |
 
 Se a empresa usa Google Workspace com bloqueio de apps de terceiros, o administrador precisa liberar o **clasp** e a **API do Apps Script**.
+
+
+## Departamentos, compromissos particulares e aniversariantes
+
+- **Departamento no login:** a tela de entrada tem a lista de departamentos (coluna Setor da Equipe e de Pessoas). O app abre filtrado pelo escolhido: painel do coordenador, calendário, Gestão de pessoas e o bloco "Meu departamento" do Meu painel. Dá para trocar no alto da tela (🏢). "Todos os departamentos" mostra tudo. As permissões de cada perfil não mudam: o filtro só escolhe *de qual setor* mostrar o que a pessoa já podia ver. Demandas entram no setor do responsável.
+- **Compromisso particular (⏰, no Calendário):** a pessoa informa o dia e o horário (ou o dia inteiro), sem motivo. Todos veem "ausente" no calendário; a pessoa recebe um convite de agenda (.ics) que marca o horário como ocupado na Google Agenda (se não aparecer sozinho, é só clicar em "Sim" no convite); a chefia imediata e o RH recebem aviso. Não precisa aprovação. Cancelar (pela própria pessoa ou pelo RH) libera o horário e manda o cancelamento do convite. Os registros ficam na aba **Compromissos**, criada sozinha.
+- **Aniversariantes:** vêm da coluna *Data de nascimento* da aba Pessoas (opcional). A rotina diária manda um recado para toda a equipe no dia (29/02 vira 28/02 nos anos que não são bissextos). No app aparecem em Meu painel e no Calendário, só com dia e mês. Menu da planilha: *Enviar o recado de aniversário de hoje*.

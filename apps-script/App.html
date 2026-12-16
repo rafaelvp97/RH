@@ -3,6 +3,7 @@
   'use strict';
 
   const estado = {
+    dep: '',
     ctx: null, sim: null, aba: null, dados: {}, filtros: { texto: '', resp: '', sit: '' }, rhBusca: '',
     anoPainel: null, anoRH: null, anoMeu: null, anoChamados: null, cal: null, calResp: '', graficos: [], linkFeito: false, aus: null, filtradas: []
   };
@@ -26,7 +27,15 @@
   window.addEventListener('beforeunload', function (e) { if (estado.salvando) { e.preventDefault(); e.returnValue = ''; } });
 
   /** Sessão + simulação, enviadas em toda chamada ao servidor. */
-  function S() { return { t: estado.token, sim: estado.sim }; }
+  function S() { return { t: estado.token, sim: estado.sim, dep: estado.dep || '' }; }
+  /** Departamento escolhido (fica guardado neste aparelho). '' = todos. */
+  function lerDep() { try { return localStorage.getItem('cp_dep') || ''; } catch (e) { return ''; } }
+  function guardarDep(d) { estado.dep = d || ''; try { localStorage.setItem('cp_dep', estado.dep); } catch (e) {} }
+  function nomeDep() { return estado.dep || 'Todos os departamentos'; }
+  function opcoesDep(lista, atual) {
+    return '<option value=""' + (!atual ? ' selected' : '') + '>Todos os departamentos</option>' +
+      (lista || []).map(function (x) { return '<option value="' + esc(x) + '"' + (x === atual ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('');
+  }
   function chamar(fn) {
     const args = Array.prototype.slice.call(arguments, 1);
     const grava = GRAVA.test(fn);
@@ -112,6 +121,8 @@
   /* ---------- início ---------- */
   function iniciar() {
     $('conteudo').innerHTML = '<div class="carregando">Carregando…</div>';
+    const depSalvo = (function () { try { return localStorage.getItem('cp_dep'); } catch (e) { return null; } })();
+    if (depSalvo !== null) estado.dep = depSalvo;
     chamar('appContexto', S()).then(function (ctx) {
       estado.ctx = ctx;
       const u = ctx.usuario;
@@ -123,6 +134,9 @@
       $('mPedidos').hidden = ctx.abas.indexOf('pedidos') === -1;
       if (ctx.linkPlanilha) $('mPlanilha').href = ctx.linkPlanilha;
       $('usuario').hidden = false;
+      if (estado.dep && (ctx.departamentos || []).indexOf(estado.dep) === -1) guardarDep('');
+      $('depSel').innerHTML = opcoesDep(ctx.departamentos, estado.dep);
+      $('depTopo').hidden = !(ctx.departamentos || []).length;
       $('btnChamado').hidden = ctx.abas.indexOf('meuschamados') === -1;
       if (ctx.simulacao) {
         $('simular').hidden = false;
@@ -152,8 +166,16 @@
     });
   }
 
+  $('depSel').onchange = function () {
+    if (ocupado()) { this.value = estado.dep || ''; return; }
+    guardarDep(this.value);
+    aviso('Mostrando dados de: ' + nomeDep() + '.');
+    if (estado.aba) carregarAba();
+  };
+
   /* ---------- telas de entrada ---------- */
   function limparTopo() {
+    $('depTopo').hidden = true;
     fecharJanela(); limparGraficos();
     fecharCascata(); $('abas').innerHTML = ''; $('simular').hidden = true; $('usuario').hidden = true; $('btnChamado').hidden = true; fecharMenu();
     clearInterval(estado.vigia);
@@ -165,15 +187,21 @@
       (mensagem ? '<div class="info alerta">' + esc(mensagem) + '</div>' : '') +
       '<form id="fLogin"><label>E-mail</label><input id="lEmail" type="email" autocomplete="username" value="' + esc(emailPadrao || '') + '" required>' +
       '<label>Senha</label><input id="lSenha" type="password" autocomplete="current-password" required>' +
+      '<label>Departamento</label><select id="lDep"><option value="">Carregando…</option></select>' +
+      '<div class="dica" style="margin-top:4px">O app abre mostrando os dados do departamento escolhido. Dá para trocar depois, no alto da tela.</div>' +
       '<label class="lembrar"><input type="checkbox" id="lLembrar"> Manter conectado neste aparelho por 30 dias</label>' +
       '<button class="btn largo" id="lEntrar" type="submit">Entrar</button></form>' +
       '<button class="link" id="lEsqueci" type="button">Primeiro acesso ou esqueci a senha</button></div>';
     $('lEmail').focus();
+    chamar('appDepartamentos').then(function (lista) {
+      if ($('lDep')) $('lDep').innerHTML = opcoesDep(lista, lista.indexOf(lerDep()) > -1 ? lerDep() : '');
+    }).catch(function () { if ($('lDep')) $('lDep').innerHTML = opcoesDep([], ''); });
     $('fLogin').onsubmit = function (ev) {
       ev.preventDefault();
       const b = $('lEntrar'); b.disabled = true; b.textContent = 'Entrando…';
       const lembrar = $('lLembrar').checked;
-      chamar('appLogin', $('lEmail').value, $('lSenha').value, lembrar).then(function (r) {
+      chamar('appLogin', $('lEmail').value, $('lSenha').value, lembrar, $('lDep').value).then(function (r) {
+        guardarDep(r.dep);
         guardarToken(r.token, lembrar);
         if (r.trocarSenha) mostrarTrocarSenha(true); else iniciar();
       }).catch(function (e) { b.disabled = false; b.textContent = 'Entrar'; aviso(msgErro(e), true); $('lSenha').value = ''; $('lSenha').focus(); });
@@ -915,6 +943,20 @@
       '<div class="grafico inteiro"><h4>Demandas atribuídas e entregues por mês</h4><div class="area"><canvas id="gMeuMes"></canvas></div></div>' +
       '<div class="grafico"><h4>Entregas: no prazo x com atraso</h4><div class="area"><canvas id="gMeuEntregas"></canvas></div></div>' +
       '<div class="grafico"><h4>Minhas demandas em aberto (hoje)</h4><div class="area"><canvas id="gMeuSit"></canvas></div></div></div>';
+    if (d.departamento) {
+      const dp = d.departamento;
+      h += '<h3>🏢 ' + esc(dp.departamento) + ' (números do departamento)</h3><div class="kpis">' +
+        kpi(dp.abertas, 'Demandas em aberto') + kpi(dp.atrasadas, 'Atrasadas', dp.atrasadas ? 'vermelho' : 'verde') +
+        kpi(dp.vencendo, 'Vencem em breve', dp.vencendo ? 'amarelo' : 'cinza') + kpi(dp.entreguesMes, 'Entregues neste mês', 'verde') +
+        kpi(dp.percentualNoPrazo === null ? '–' : dp.percentualNoPrazo + '%', 'Entregues no prazo (mês)', 'verde') + '</div>';
+    }
+    if (d.aniversariantes && d.aniversariantes.length) {
+      const hojeN = new Date().getDate();
+      h += '<h3>🎂 Aniversariantes de ' + MESES[new Date().getMonth()].toLowerCase() + '</h3><div class="aniv">' + d.aniversariantes.map(function (a) {
+        return '<div class="aniv-item' + (a.dia === hojeN ? ' hoje' : '') + '"><b>' + ('0' + a.dia).slice(-2) + '/' + ('0' + (new Date().getMonth() + 1)).slice(-2) + '</b> ' +
+          esc(a.nome) + (a.setor ? ' <span class="dica">· ' + esc(a.setor) + '</span>' : '') + (a.dia === hojeN ? ' 🎉 hoje!' : '') + '</div>';
+      }).join('') + '</div>';
+    }
     h += '<h3>Atrasadas (' + d.atrasadas.length + ')</h3>' + (d.atrasadas.length
       ? '<div class="lista" id="meuAtr">' + d.atrasadas.map(function (it) { return cartao(it, false); }).join('') + '</div>'
       : '<div class="vazio">Nenhuma demanda atrasada. 👏</div>');
@@ -976,7 +1018,7 @@
     const k = d.kpis;
     const g = d.graficos;
     estado.anoPainel = g.ano;
-    let h = '<div class="barra"><h1>Painel do coordenador</h1><button class="btn" id="novaDem">+ Nova demanda</button></div>';
+    let h = '<div class="barra"><h1>Painel do coordenador <span class="dep-tag">' + esc(nomeDep()) + '</span></h1><button class="btn" id="novaDem">+ Nova demanda</button></div>';
     h += '<div class="kpis">' +
       kpi(k.abertos, 'Demandas em aberto') +
       kpi(k.atrasados, 'Atrasadas', k.atrasados ? 'vermelho' : 'verde') +
@@ -1106,7 +1148,8 @@
     const porDia = {};
     itens.forEach(function (it) { (porDia[it.prazo] = porDia[it.prazo] || []).push(it); });
 
-    let h = '<div class="barra"><h1>Calendário de prazos</h1><div class="nav-cal">' +
+    let h = '<div class="barra"><h1>Calendário <span class="dep-tag">' + esc(nomeDep()) + '</span></h1>' +
+      (d.podeCompromisso ? '<button class="btn claro" id="novoComp">⏰ Compromisso particular</button>' : '') + '<div class="nav-cal">' +
       '<button class="btn claro fino" id="calAnt" aria-label="Mês anterior">‹</button>' +
       '<b>' + MESES[mes - 1] + ' de ' + ano + '</b>' +
       '<button class="btn claro fino" id="calProx" aria-label="Próximo mês">›</button>' +
@@ -1115,6 +1158,7 @@
       h += '<div class="filtros"><select id="calResp">' + opcoes(resps, estado.calResp, 'Todos os responsáveis') + '</select></div>';
     }
     h += '<div class="legenda" style="margin-bottom:8px"><span><i style="background:var(--azul)"></i>🏖 Férias</span><span><i style="background:#f47230"></i>🩺 Afastamento</span>' +
+      '<span><i style="background:#7a5af8"></i>⏰ Ausente (compromisso)</span><span><i style="background:#e85aa8"></i>🎂 Aniversário</span>' +
       '<span><i style="background:var(--vermelho)"></i>Atrasado</span><span><i style="background:var(--amarelo)"></i>Vence em breve</span>' +
       '<span><i style="background:var(--verde)"></i>No prazo</span><span><i style="background:var(--cinza)"></i>Concluído</span></div>';
 
@@ -1127,7 +1171,14 @@
       const iso = ano + '-' + ('0' + mes).slice(-2) + '-' + ('0' + dia).slice(-2);
       const lista = porDia[iso] || [];
       const fora = (d.ausencias || []).filter(function (a) { return a.de <= iso && (!a.ate || a.ate >= iso); });
+      const comps = (d.compromissos || []).filter(function (c) { return c.data === iso; });
+      const anivs = (d.aniversarios || []).filter(function (a) { return a.data === iso; });
       h += '<div class="cal-dia' + (iso === hojeIso ? ' hoje' : '') + '"><div class="cal-n">' + dia + '</div>' +
+        anivs.map(function (a) { return '<div class="chip aniv" title="' + esc('Aniversário de ' + a.nome) + '">🎂 ' + esc(a.nome) + '</div>'; }).join('') +
+        comps.map(function (c) {
+          return '<div class="chip comp" data-comp="' + esc(c.id) + '" title="' + esc(c.nome + ' ausente · ' + horaComp(c)) + '">⏰ ' +
+            esc((c.meu ? 'Você' : c.nome) + (c.diaInteiro ? '' : ' ' + c.inicio + '–' + c.fim)) + '</div>';
+        }).join('') +
         fora.slice(0, 2).map(function (a) {
           return '<div class="chip ' + (a.tipo === 'Férias' ? 'ferias' : 'afast') + '" title="' + esc(a.nome + ' · ' + a.tipo) + '">' + (a.tipo === 'Férias' ? '🏖 ' : '🩺 ') + esc(a.minha ? 'Você' : a.nome) + '</div>';
         }).join('') + (fora.length > 2 ? '<div class="chip mais" title="' + esc(fora.map(function (a) { return a.nome; }).join(', ')) + '">+' + (fora.length - 2) + ' fora</div>' : '') +
@@ -1146,6 +1197,11 @@
 
     ligarCartoes(document.querySelector('.cal'), itens);
     if ($('calLista')) ligarCartoes($('calLista'), ordenados);
+    const compPorId = {}; (d.compromissos || []).forEach(function (c) { compPorId[c.id] = c; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-comp]'), function (el) {
+      el.onclick = function (e) { e.stopPropagation(); janelaVerCompromisso(compPorId[el.getAttribute('data-comp')]); };
+    });
+    if ($('novoComp')) $('novoComp').onclick = janelaCompromisso;
     Array.prototype.forEach.call(document.querySelectorAll('.chip.mais[data-dia]'), function (c) {
       c.onclick = function () {
         const dia = c.getAttribute('data-dia');
@@ -1163,6 +1219,49 @@
     $('calProx').onclick = function () { mudar(1); };
     $('calHoje').onclick = function () { const x = new Date(); estado.cal = { ano: x.getFullYear(), mes: x.getMonth() + 1 }; carregarAba(); };
     if ($('calResp')) $('calResp').onchange = function () { estado.calResp = this.value; telaCalendario(estado.dados.calendario); };
+  }
+
+  /* ---------- compromisso particular ---------- */
+  function horaComp(c) { return dataBR(c.data) + (c.diaInteiro ? ' (dia inteiro)' : ', das ' + c.inicio + ' às ' + c.fim); }
+  function janelaCompromisso() {
+    const x = new Date(); const hoje = x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2);
+    const h = '<div class="info">Registre quando você vai estar fora por um <b>compromisso particular</b> (consulta, banco, assunto pessoal). ' +
+      'Não precisa dizer o motivo. Todos veem no calendário que você estará <b>ausente</b>, a sua <b>Google Agenda fica bloqueada</b> nesse horário para ninguém marcar reunião, ' +
+      'e a sua chefia e o RH recebem um aviso. Não precisa aprovação.</div>' +
+      '<div class="grade"><div><label>Dia *</label><input type="date" id="cpData" min="' + hoje + '" value="' + hoje + '"></div>' +
+      '<div><label class="lembrar" style="margin-top:26px"><input type="checkbox" id="cpInteiro"> O dia inteiro</label></div>' +
+      '<div><label>Das *</label><input type="time" id="cpIni" value="14:00"></div>' +
+      '<div><label>Até *</label><input type="time" id="cpFim" value="16:00"></div></div>' +
+      '<div class="acoes"><button class="btn claro" id="cpCanc">Cancelar</button><button class="btn" id="cpSalvar">Registrar ausência</button></div>';
+    abrirJanela('⏰ Compromisso particular', h);
+    $('cpInteiro').onchange = function () { $('cpIni').disabled = $('cpFim').disabled = this.checked; };
+    $('cpCanc').onclick = fecharJanela;
+    $('cpSalvar').onclick = function () {
+      const d = { data: $('cpData').value, diaInteiro: $('cpInteiro').checked, inicio: $('cpIni').value, fim: $('cpFim').value };
+      if (!d.data) { aviso('Escolha o dia.', true); return; }
+      if (!d.diaInteiro && (!d.inicio || !d.fim)) { aviso('Informe o horário de início e de fim.', true); return; }
+      if (!d.diaInteiro && d.fim <= d.inicio) { aviso('O horário de fim precisa ser depois do início.', true); return; }
+      this.disabled = true;
+      chamar('appNovoCompromisso', S(), d).then(function (r) {
+        fecharJanela();
+        aviso('Ausência registrada: ' + r.horario + '. ' + (r.convite ? 'O convite que bloqueia a sua Google Agenda foi enviado para o seu e-mail.' : 'Não consegui enviar o convite da agenda; avise a TI.'));
+        carregarAba();
+      }).catch(function (e) { $('cpSalvar').disabled = false; aviso(msgErro(e), true); });
+    };
+  }
+  function janelaVerCompromisso(c) {
+    if (!c) return;
+    let h = '<div class="info"><b>' + esc(c.meu ? 'Você' : c.nome) + '</b>' + (c.setor ? ' · ' + esc(c.setor) : '') + '<br>Ausente por compromisso particular: <b>' + esc(horaComp(c)) + '</b>' +
+      '<br><span class="dica">Horário bloqueado para reuniões.</span></div>';
+    h += '<div class="acoes">' + (c.podeCancelar ? '<button class="btn claro" id="vcCancelar" style="color:var(--vermelho);border-color:var(--vermelho)">Cancelar este compromisso</button>' : '') +
+      '<button class="btn" id="vcFechar">Fechar</button></div>';
+    abrirJanela('⏰ Ausência', h);
+    $('vcFechar').onclick = fecharJanela;
+    if ($('vcCancelar')) $('vcCancelar').onclick = function () {
+      this.disabled = true;
+      chamar('appCancelarCompromisso', S(), c.id).then(function () { fecharJanela(); aviso('Compromisso cancelado. O horário foi liberado na agenda.'); carregarAba(); })
+        .catch(function (e) { $('vcCancelar').disabled = false; aviso(msgErro(e), true); });
+    };
   }
 
   /* ---------- janela de uma demanda (com linha do tempo) ---------- */
@@ -1359,7 +1458,7 @@
   /* ---------- RH ---------- */
   function telaRH(d) {
     const k = d.kpis;
-    let h = '<div class="barra"><h1>Gestão de pessoas</h1><div style="display:flex;gap:8px;flex-wrap:wrap">' +
+    let h = '<div class="barra"><h1>Gestão de pessoas <span class="dep-tag">' + esc(nomeDep()) + '</span></h1><div style="display:flex;gap:8px;flex-wrap:wrap">' +
       '<button class="btn claro" id="novoAf">+ Afastamento</button><button class="btn" id="novaPes">+ Colaborador</button></div></div>';
     h += '<div class="kpis">' + kpi(k.ativos, 'Colaboradores ativos') + kpi(k.ferias, 'De férias agora', 'cinza') + kpi(k.afastados, 'Afastados agora', k.afastados ? 'amarelo' : 'cinza') +
       kpi(k.experiencia, 'Em contrato de experiência') + kpi(k.prazosAbertos, 'Prazos de pessoal em aberto') +

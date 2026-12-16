@@ -161,7 +161,7 @@ function enviarLinkSenha_(email, nome, primeiraVez) {
 
 /* ================= FUNÇÕES CHAMADAS PELA TELA DE LOGIN ================= */
 
-function appLogin(email, senha, lembrar) {
+function appLogin(email, senha, lembrar, dep) {
   email = String(email || '').trim().toLowerCase();
   const generico = 'E-mail ou senha incorretos.';
   const cache = CacheService.getScriptCache();
@@ -180,7 +180,10 @@ function appLogin(email, senha, lembrar) {
   }
   cache.remove(chaveFalhas);
   PropertiesService.getScriptProperties().setProperty('ultimo:' + email, new Date().toISOString());
-  return { token: criarSessao_(email, lembrar === true), trocarSenha: d.temporaria === true };
+  // Departamento escolhido na tela de login ('' = todos)
+  const depOk = depDoCtx_({ dep: dep });
+  if (String(dep || '').trim() && !depOk) throw new Error('Departamento não encontrado. Escolha outro na lista.');
+  return { token: criarSessao_(email, lembrar === true), trocarSenha: d.temporaria === true, dep: depOk };
 }
 
 /** Troca de senha de quem já está logado (obrigatória depois de uma senha temporária). */

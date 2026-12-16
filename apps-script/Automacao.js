@@ -69,6 +69,7 @@ function onOpen() {
     .addItem('Enviar relatório do mês passado agora', 'enviarRelatorioMensalAgora')
     .addItem('Verificar a saúde do sistema agora', 'verificarSaudeAgora')
     .addItem('Arquivar o ano anterior agora', 'arquivarAnoAnterior')
+    .addItem('Enviar o recado de aniversário de hoje', 'avisarAniversariantesAgora')
     .addItem('Abrir o app web', 'abrirAppWeb')
     .addSeparator()
     .addItem('Desativar automação', 'desativarAutomacao')
@@ -123,6 +124,7 @@ function rotinaDiaria_() {
   executar_('Verificar prazos e enviar alertas', verificarPrazos_);
   if (cfg.resumoDiario) executar_('Resumo do coordenador', enviarResumoCoordenador_);
   executar_('Lembrete de feriados', verificarCalendarioFeriados_);
+  executar_('Recado de aniversariantes', avisarAniversariantes_);
   executar_('Atualizar listas dos formulários', atualizarOpcoesFormularios_);
   if (new Date().getDay() === 1) executar_('Cópia de segurança', fazerCopiaSeguranca_); // segunda-feira
   executar_('Arquivamento anual', arquivamentoAnual_); // só faz algo a partir de 10/jan, uma vez por ano

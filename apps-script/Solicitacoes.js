@@ -329,7 +329,7 @@ function ausenciasVisiveis_(u, ano, mes) {
   const pessoas = {};
   const abaP = planilha_().getSheetByName('Pessoas');
   if (abaP.getLastRow() >= 2) abaP.getRange(2, 1, abaP.getLastRow() - 1, 6).getValues().forEach(function (r) {
-    if (String(r[0]).trim()) pessoas[String(r[0]).trim()] = { nome: String(r[1]), chefia: String(r[5] || '').toLowerCase() };
+    if (String(r[0]).trim()) pessoas[String(r[0]).trim()] = { nome: String(r[1]), setor: String(r[3] || '').trim(), chefia: String(r[5] || '').toLowerCase() };
   });
   const ini = ano + '-' + ('0' + mes).slice(-2) + '-01';
   const fim = ano + '-' + ('0' + mes).slice(-2) + '-' + ('0' + new Date(ano, mes, 0).getDate()).slice(-2);
@@ -344,7 +344,7 @@ function ausenciasVisiveis_(u, ano, mes) {
     const volta = r[5] instanceof Date ? r[5] : (r[4] instanceof Date ? r[4] : null);
     const ate = volta ? chaveData_(somarDias_(volta, -1)) : '9999-12-31';
     if (de > fim || ate < ini) return;
-    lista.push({ nome: p.nome, tipo: String(r[2] || 'Afastamento'), de: de, ate: ate === '9999-12-31' ? '' : ate, minha: mat === minhaMat });
+    lista.push({ nome: p.nome, setor: p.setor || '', tipo: String(r[2] || 'Afastamento'), de: de, ate: ate === '9999-12-31' ? '' : ate, minha: mat === minhaMat });
   });
   return lista;
 }

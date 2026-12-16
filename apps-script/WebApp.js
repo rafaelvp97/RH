@@ -190,6 +190,9 @@ function appContexto(simular) {
     contadores: { chamadosNovos: novos, aprovacoes: aprova ? contarAprovacoes_(u) : 0 },
     areasChamado: Object.keys(AREAS_CHAMADO),
     trocarSenha: senhaTemporaria_(u.email),
+    departamentos: setoresConhecidos_(),
+    departamento: depDoCtx_(simular),
+    meuSetor: (lerEquipeApp_().filter(function (p) { return p.email === String(u.emailPedidos || '').toLowerCase(); })[0] || {}).setor || '',
     listas: {
       tipos: TIPOS_DEMANDA, status: STATUS_APP, prioridades: PRIORIDADES_APP,
       responsaveis: lerEquipeApp_().map(function (p) { return p.nome; }),
@@ -295,6 +298,8 @@ function appMeuPainel(simular, ano) {
   const u = usuarioApp_(simular);
   if (!u.equipe) throw new Error('Seu acesso não está ligado a um nome da Equipe.');
   const minhas = lerPrazosApp_().filter(function (it) { return ehDono_(u, it) && it.status !== 'Cancelado'; });
+  const dep = depDoCtx_(simular);
+  const hojeD = new Date();
   const anoAtual = Number(chaveData_(new Date()).slice(0, 4));
   const anos = {}; anos[anoAtual] = true;
   minhas.forEach(function (it) {
@@ -323,6 +328,8 @@ function appMeuPainel(simular, ano) {
       atribuidasAno: atribuidasAno, abertas: abertas.length, atrasadas: situacoes['Atrasado'],
       entreguesAno: entreguesAno, percentualNoPrazo: comPrazoAno ? Math.round(100 * noPrazoAno / comPrazoAno) : null
     },
+    departamento: resumoDepartamento_(dep),
+    aniversariantes: aniversariantesDoMes_(hojeD.getFullYear(), hojeD.getMonth() + 1, dep),
     atrasadas: abertas.filter(function (it) { return it.situacao === 'Atrasado'; }).map(function (it) { return publico_(it, u); }),
     proximas: abertas.filter(function (it) { return it.situacao === 'Vence em breve'; }).map(function (it) { return publico_(it, u); })
   };
@@ -342,7 +349,8 @@ function appAbrirDemanda(simular, id) {
 function appPainel(simular, ano) {
   const u = usuarioApp_(simular);
   exigir_(u, 'painel');
-  const itens = lerPrazosApp_();
+  const dep = depDoCtx_(simular);
+  const itens = filtrarPorDep_(lerPrazosApp_(), dep);
   const abertos = itens.filter(function (it) { return it.aberto; });
   const mes = chaveData_(new Date()).slice(0, 7);
   const concluidosMes = itens.filter(function (it) { return it.concluido && it.concluido.slice(0, 7) === mes; });
@@ -374,6 +382,7 @@ function appPainel(simular, ano) {
 
   const pub = function (it) { return publico_(it, u); };
   return {
+    departamento: dep,
     kpis: kpis,
     atencao: atencao.map(pub),
     todos: abertos.sort(porPrazo_).map(pub),
@@ -431,10 +440,15 @@ function appCalendario(simular, ano, mes) {
   const u = usuarioApp_(simular);
   if (!(u.equipe || pode_(u, 'painel') || pode_(u, 'rh'))) throw new Error('Seu perfil não tem calendário.');
   const chave = ano + '-' + ('0' + mes).slice(-2);
-  const itens = lerPrazosApp_().filter(function (it) {
+  const dep = depDoCtx_(simular);
+  const itens = filtrarPorDep_(lerPrazosApp_(), dep).filter(function (it) {
     return it.prazo && it.prazo.slice(0, 7) === chave && it.status !== 'Cancelado' && podeVer_(u, it);
   }).map(function (it) { return publico_(it, u); });
-  return { ano: Number(ano), mes: Number(mes), itens: itens, todos: pode_(u, 'painel'), ausencias: ausenciasVisiveis_(u, Number(ano), Number(mes)) };
+  return { ano: Number(ano), mes: Number(mes), itens: itens, todos: pode_(u, 'painel'), departamento: dep,
+    ausencias: ausenciasVisiveis_(u, Number(ano), Number(mes)).filter(function (a) { return !dep || a.setor === dep; }),
+    compromissos: compromissosDoMes_(u, Number(ano), Number(mes), dep),
+    aniversarios: aniversariantesDoMes_(Number(ano), Number(mes), dep),
+    podeCompromisso: u.equipe && emailValido_(u.emailPedidos) };
 }
 
 /* ================= ALTERAR UMA DEMANDA ================= */
@@ -590,8 +604,11 @@ function appRH(simular, ano) {
   }
   const prazos = lerPrazosApp_().filter(function (it) { return it.aberto && it.tipo === TIPO_PESSOAL; }).sort(porPrazo_)
     .map(function (it) { return publico_(it, u); });
+  const dep = depDoCtx_(simular);
+  if (dep) for (let i = pessoas.length - 1; i >= 0; i--) if (pessoas[i].setor !== dep) pessoas.splice(i, 1);
   const contar = function (s) { return pessoas.filter(function (p) { return p.situacao === s; }).length; };
   return {
+    departamento: dep,
     pessoas: pessoas,
     prazos: prazos,
     graficos: graficosRH_(ano),

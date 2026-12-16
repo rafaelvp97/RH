@@ -15,6 +15,13 @@
   .btn-suporte { background: #fff; color: var(--navy); border: 0; border-radius: 20px; padding: 8px 14px; font: inherit; font-size: 13px;
                  font-weight: bold; cursor: pointer; white-space: nowrap; }
   .btn-suporte:hover { background: #e3effc; }
+  .dep-topo { display: flex; align-items: center; gap: 4px; margin: 0; color: #fff; font-size: 14px; }
+  .dep-topo select { width: auto; max-width: 190px; background: rgba(255,255,255,.08); color: #fff; border: 1px solid rgba(255,255,255,.25); border-radius: 20px; padding: 6px 10px; font-size: 13px; }
+  .dep-topo select option { color: #1f2937; }
+  .dep-tag { font-size: 13px; font-weight: normal; color: var(--navy); background: #e3effc; border-radius: 20px; padding: 3px 10px; vertical-align: middle; margin-left: 6px; }
+  .aniv { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .aniv-item { background: #fdeef6; border-left: 3px solid #e85aa8; border-radius: 6px; padding: 6px 10px; font-size: 13px; }
+  .aniv-item.hoje { background: #fbd9ec; font-weight: bold; }
   .usuario { position: relative; }
   .usuario-btn { display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18);
                  color: #fff; border-radius: 30px; padding: 4px 12px 4px 4px; cursor: pointer; font: inherit; }
@@ -167,6 +174,8 @@
   .cal-dia.choque { border: 2px solid var(--vermelho); background: #fff7f7; }
   .chip.ferias { border-left-color: var(--azul); background: #e3effc; }
   .chip.afast { border-left-color: #f47230; background: #fdeadf; }
+  .chip.comp { border-left-color: #7a5af8; background: #eeeafe; }
+  .chip.aniv { border-left-color: #e85aa8; background: #fdeef6; cursor: default; }
   .link-site { color: var(--azul); font-size: 12px; white-space: nowrap; }
   .tempo { margin-top: 12px; display: grid; gap: 8px; }
   .evento { border-left: 3px solid var(--linha); padding: 4px 0 4px 10px; font-size: 13px; }
@@ -177,6 +186,7 @@
 
   @media (max-width: 640px) {
     .usuario-txt { display: none; }
+    .dep-topo select { max-width: 120px; }
     .btn-suporte { padding: 7px 10px; font-size: 12px; }
     .usuario-btn { padding: 4px; }
     .quadro { grid-template-columns: 1fr; }
