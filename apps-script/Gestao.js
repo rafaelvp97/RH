@@ -1,5 +1,5 @@
 /**
- * Contratos, certidões, acessos, gráficos e calendário de ausências do RH, e exportação.
+ * Contratos, certidões, acessos, gráficos e calendário de ausências do DP, e exportação.
  *
  * Abas da planilha usadas aqui:
  *  - Contratos: A Nº | B Cliente/Órgão | C Objeto | D Início | E Fim da vigência | F Valor | G Gestor |
@@ -271,7 +271,8 @@ function appSalvarAcesso(simular, linha, dados) {
   const d = dados || {};
   const nome = String(d.nome || '').trim();
   const email = String(d.email || '').trim().toLowerCase();
-  if (PERFIS_APP.indexOf(d.perfil) === -1) throw new Error('Escolha o perfil da pessoa (Colaborador, RH, Coordenador ou TI).');
+  if (d.perfil === 'RH') d.perfil = 'DP'; // nome antigo
+  if (PERFIS_APP.indexOf(d.perfil) === -1) throw new Error('Escolha o perfil da pessoa (Colaborador, DP, Coordenador ou TI).');
   const perfil = d.perfil;
   const setor = String(d.setor || '').trim().slice(0, 60);
   if (!nome) throw new Error('Informe o nome.');
@@ -360,7 +361,7 @@ function appRemoverAcesso(simular, linha, nomeConferido) {
   }
 }
 
-/* ================= APP: GRÁFICOS E AUSÊNCIAS DO RH ================= */
+/* ================= APP: GRÁFICOS E AUSÊNCIAS DO DP ================= */
 
 function graficosRH_(ano) {
   const aba = planilha_().getSheetByName('Pessoas');

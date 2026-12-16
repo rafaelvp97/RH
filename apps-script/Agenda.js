@@ -2,14 +2,14 @@
  * DEPARTAMENTOS, COMPROMISSOS PARTICULARES E ANIVERSARIANTES
  *
  * Departamento: escolhido no login (e trocado no cabeçalho). Vai em toda chamada como ctx.dep.
- *   Vazio = todos os departamentos. Filtra painel, calendário, RH e o bloco "Meu departamento".
+ *   Vazio = todos os departamentos. Filtra painel, calendário, DP e o bloco "Meu departamento".
  *   As permissões de cada perfil continuam valendo: o departamento só filtra o que a pessoa já podia ver.
  *
  * Compromisso particular: a pessoa registra dia e horário (sem motivo, é particular).
  *   - aparece para todos no calendário do app como "Ausente";
  *   - a pessoa recebe um convite de agenda (.ics) que bloqueia o horário na Google Agenda dela,
  *     para ninguém marcar reunião (cancelar no app manda o cancelamento do convite);
- *   - a chefia imediata e o RH recebem um aviso por e-mail (não precisa aprovação).
+ *   - a chefia imediata e o DP recebem um aviso por e-mail (não precisa aprovação).
  *   Aba "Compromissos": A ID | B Nome | C E-mail | D Setor | E Data | F Início | G Fim | H Dia inteiro |
  *     I Situação | J Registrado em | K Versão do convite
  *
@@ -19,6 +19,8 @@
 
 const ABA_COMPROMISSOS = 'Compromissos';
 const COLS_COMP = 11;
+/** Ordem em que os departamentos aparecem no login (outros nomes vêm depois, em ordem alfabética). */
+const ORDEM_DEPARTAMENTOS = ['Departamento Pessoal (DP)', 'TI', 'Coordenadores', 'Colaboradores'];
 const SIT_COMP = { agendado: 'Agendado', cancelado: 'Cancelado' };
 
 /* ================= DEPARTAMENTOS ================= */
@@ -30,7 +32,10 @@ function setoresConhecidos_() {
   const aba = planilha_().getSheetByName('Pessoas');
   if (aba && aba.getLastRow() >= 2) aba.getRange(2, 4, aba.getLastRow() - 1, 1).getValues()
     .forEach(function (r) { const v = String(r[0] || '').trim(); if (v) s[v] = true; });
-  return Object.keys(s).sort(function (a, b) { return a.localeCompare(b); });
+  return Object.keys(s).sort(function (a, b) {
+    const ia = ORDEM_DEPARTAMENTOS.indexOf(a), ib = ORDEM_DEPARTAMENTOS.indexOf(b);
+    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib) || a.localeCompare(b);
+  });
 }
 
 /** Lista para a tela de login (sem login: só os nomes dos setores). */
@@ -122,7 +127,7 @@ function avisarAniversariantes_() {
   const lista = nomes.length === 1 ? nomes[0] : nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1];
   const url = urlApp_();
   MailApp.sendEmail({
-    to: todos[0], bcc: todos.slice(1).join(','), name: 'RH - Controle de Prazos',
+    to: todos[0], bcc: todos.slice(1).join(','), name: 'DP - Controle de Prazos',
     subject: '🎂 Hoje é aniversário de ' + hojeAniv.map(function (a) { return a.nome; }).join(', ') + '!',
     htmlBody: '<div style="font-family:Arial;font-size:15px;text-align:center;padding:18px">' +
       '<div style="font-size:46px">🎂🎉</div><h2 style="color:#1F3864;margin:8px 0">Feliz aniversário!</h2>' +
@@ -181,13 +186,13 @@ function conviteIcs_(c, cancelar) {
   const dia = function (iso) { return iso.replace(/-/g, ''); };
   const seguinte = chaveData_(somarDias_(dataDeTexto_(c.data), 1));
   const linhas = [
-    'BEGIN:VCALENDAR', 'PRODID:-//RH Controle de Prazos//PT-BR', 'VERSION:2.0', 'CALSCALE:GREGORIAN', 'METHOD:' + (cancelar ? 'CANCEL' : 'REQUEST'),
+    'BEGIN:VCALENDAR', 'PRODID:-//DP Controle de Prazos//PT-BR', 'VERSION:2.0', 'CALSCALE:GREGORIAN', 'METHOD:' + (cancelar ? 'CANCEL' : 'REQUEST'),
     'BEGIN:VEVENT', 'UID:' + c.id + '@controle-de-prazos', 'DTSTAMP:' + Utilities.formatDate(new Date(), 'UTC', "yyyyMMdd'T'HHmmss'Z'"),
     c.diaInteiro ? 'DTSTART;VALUE=DATE:' + dia(c.data) : 'DTSTART:' + utc(c.data, c.inicio),
     c.diaInteiro ? 'DTEND;VALUE=DATE:' + dia(seguinte) : 'DTEND:' + utc(c.data, c.fim),
     'SUMMARY:Ausente - compromisso particular', 'DESCRIPTION:Registrado no app Controle de Prazos. Horário bloqueado para reuniões.',
     'TRANSP:OPAQUE', 'CLASS:PRIVATE', 'SEQUENCE:' + c.versao, 'STATUS:' + (cancelar ? 'CANCELLED' : 'CONFIRMED'),
-    'ORGANIZER;CN=RH - Controle de Prazos:mailto:' + organizador,
+    'ORGANIZER;CN=DP - Controle de Prazos:mailto:' + organizador,
     'ATTENDEE;CN=' + c.nome.replace(/[;:,]/g, ' ') + ';ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED;RSVP=FALSE:mailto:' + c.email,
     'END:VEVENT', 'END:VCALENDAR'
   ];
@@ -198,7 +203,7 @@ function enviarConviteCompromisso_(c, cancelar) {
   if (!emailValido_(c.email)) return false;
   try {
     MailApp.sendEmail({
-      to: c.email, name: 'RH - Controle de Prazos',
+      to: c.email, name: 'DP - Controle de Prazos',
       subject: (cancelar ? 'Cancelado: ' : '') + 'Ausente - compromisso particular · ' + horarioCompromisso_(c),
       htmlBody: '<div style="font-family:Arial;font-size:14px">' + (cancelar
         ? '<p>O seu compromisso particular de <b>' + horarioCompromisso_(c) + '</b> foi cancelado e o horário foi liberado na agenda.</p>'

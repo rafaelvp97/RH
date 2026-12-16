@@ -1,6 +1,6 @@
-# Controle de Prazos e RH
+# Controle de Prazos e DP
 
-Automação da planilha **Controle de Prazos - Licitações e Contratos** (Google Sheets + Apps Script) e o **app web** usado pela equipe, pelo coordenador e pelo RH.
+Automação da planilha **Controle de Prazos - Licitações e Contratos** (Google Sheets + Apps Script) e o **app web** usado pela equipe, pelo coordenador e pelo DP.
 
 Cada commit na branch `main` que mexe na pasta `apps-script/` publica o código sozinho no Apps Script da planilha (GitHub Actions + [clasp](https://github.com/google/clasp)).
 
@@ -10,12 +10,12 @@ Cada commit na branch `main` que mexe na pasta `apps-script/` publica o código 
 |---|---|
 | `apps-script/Automacao.js` | Alertas, e-mails, prazos de pessoal, formulários, relatórios, histórico e teste de saúde |
 | `apps-script/WebApp.js` | Lado do servidor do app web: quem entra, o que cada perfil vê e pode alterar, painel e calendário |
-| `apps-script/Recursos.js` | Pedidos ao RH, comentários (linha do tempo) e anexos |
+| `apps-script/Recursos.js` | Pedidos ao DP, comentários (linha do tempo) e anexos |
 | `apps-script/Login.js` | Login próprio (e-mail e senha), primeiro acesso, esqueci a senha e sessões |
 | `apps-script/Chamados.js` | Chamados (tickets) para TI e Coordenação e a Área de TI |
 | `apps-script/Arquivo.js` | Capacidade do sistema e arquivamento anual |
-| `apps-script/Solicitacoes.js` | Férias (aprovação da chefia) e afastamentos (confirmação do RH) |
-| `apps-script/Gestao.js` | Contratos, certidões, acessos, gráficos e férias do RH, exportação em PDF |
+| `apps-script/Solicitacoes.js` | Férias (aprovação da chefia) e afastamentos (confirmação do DP) |
+| `apps-script/Gestao.js` | Contratos, certidões, acessos, gráficos e férias do DP, exportação em PDF |
 | `apps-script/Index.html`, `Estilo.html`, `App.html` | Telas do app web |
 | `apps-script/appsscript.json` | Configuração do projeto (fuso, quem acessa o app) |
 | `.github/workflows/publicar.yml` | Publicação automática a cada commit |
@@ -26,16 +26,16 @@ Cada commit na branch `main` que mexe na pasta `apps-script/` publica o código 
 
 Quem usa o app está na aba **Equipe**: coluna **Perfil no app** e coluna **Acesso ao app** (Ativo/Inativo). Só entra quem está **Ativo**; o coordenador ativa pela aba Acessos do app e a pessoa recebe o link por e-mail.
 
-Ao cadastrar alguém em Acessos, **perfil e setor são obrigatórios** (coluna F **Setor** da Equipe); a tabela de Acessos aparece agrupada por setor. Regra da empresa: licitações, contratos e RH usam o perfil **RH**; estagiários usam **Colaborador**; coordenadores são Rafael (pelo e-mail de Configurações B2) e Rennan.
+Ao cadastrar alguém em Acessos, **perfil e setor são obrigatórios** (coluna F **Setor** da Equipe); a tabela de Acessos aparece agrupada por setor. Regra da empresa: licitações, contratos e DP usam o perfil **DP**; estagiários usam **Colaborador**; coordenadores são Rafael (pelo e-mail de Configurações B2) e Rennan.
 
 No **Ver como** (só TI), a lista de pessoas mostra apenas quem tem o perfil escolhido. Enquanto o app está salvando algo, não dá para trocar de tela, sair ou fechar a página sem aviso.
 
 | Perfil | Vê |
 |---|---|
-| Coordenador | Controle geral: painel com gráficos, todas as demandas, calendário, contratos e certidões, RH e acessos. O e-mail do coordenador em Configurações já vira Coordenador |
-| TI | Menu técnico: Chamados, Área de TI (Usuários e senhas, Saúde e capacidade, Ferramentas) e Acessos. No servidor tem acesso total; para ver telas do negócio (painel do coordenador, contratos, RH) usa "Ver como" |
-| RH | Meu painel, minhas demandas, calendário, RH (colaboradores, férias, prazos de pessoal) e pedidos |
-| Colaborador | Meu painel (gráficos das próprias demandas), Minhas demandas, Calendário e Pedidos ao RH |
+| Coordenador | Controle geral: painel com gráficos, todas as demandas, calendário, contratos e certidões, DP e acessos. O e-mail do coordenador em Configurações já vira Coordenador |
+| TI | Menu técnico: Chamados, Área de TI (Usuários e senhas, Saúde e capacidade, Ferramentas) e Acessos. No servidor tem acesso total; para ver telas do negócio (painel do coordenador, contratos, DP) usa "Ver como" |
+| DP | Meu painel, minhas demandas, calendário, DP (colaboradores, férias, prazos de pessoal) e pedidos |
+| Colaborador | Meu painel (gráficos das próprias demandas), Minhas demandas, Calendário e Pedidos ao DP |
 | Manutenção | Tudo, e pode "ver como" outro perfil para testar. O e-mail de manutenção em Configurações já vira Manutenção |
 
 Quem não está na aba Equipe, ou está Inativo, vê "Acesso não liberado". Todas as regras são conferidas no servidor.
@@ -96,9 +96,9 @@ Se a empresa usar Google Workspace e o administrador bloquear apps abertos a "qu
 
 ## Férias e afastamentos
 
-Em **Meus pedidos ao RH** (menu do nome), o colaborador clica em **Solicitar férias** ou **Informar afastamento**. Fica registrado na aba **Solicitações**.
-- **Férias:** a chefia imediata (Pessoas, coluna *Gestor imediato*) recebe e-mail e aceita ou recusa na aba **Aprovações** (com contador). O RH recebe e-mail desde o pedido. Aceitas: entram na aba Afastamentos (calendário), o colaborador recebe "agendado" e é criado um pedido ao RH (emitir aviso, recibo e pagamento até 2 dias antes) que aparece em *Meus pedidos ao RH* e em *Pedidos ao RH*. Recusadas: o motivo vai por e-mail.
-- **Afastamentos:** o RH recebe e confirma ou recusa; a chefia é avisada. Confirmados entram na aba Afastamentos.
+Em **Meus pedidos ao DP** (menu do nome), o colaborador clica em **Solicitar férias** ou **Informar afastamento**. Fica registrado na aba **Solicitações**.
+- **Férias:** a chefia imediata (Pessoas, coluna *Gestor imediato*) recebe e-mail e aceita ou recusa na aba **Aprovações** (com contador). O DP recebe e-mail desde o pedido. Aceitas: entram na aba Afastamentos (calendário), o colaborador recebe "agendado" e é criado um pedido ao DP (emitir aviso, recibo e pagamento até 2 dias antes) que aparece em *Meus pedidos ao DP* e em *Pedidos ao DP*. Recusadas: o motivo vai por e-mail.
+- **Afastamentos:** o DP recebe e confirma ou recusa; a chefia é avisada. Confirmados entram na aba Afastamentos.
 
 ## Chamados
 
@@ -133,5 +133,10 @@ Se a empresa usa Google Workspace com bloqueio de apps de terceiros, o administr
 ## Departamentos, compromissos particulares e aniversariantes
 
 - **Departamento no login:** a tela de entrada tem a lista de departamentos (coluna Setor da Equipe e de Pessoas). O app abre filtrado pelo escolhido: painel do coordenador, calendário, Gestão de pessoas e o bloco "Meu departamento" do Meu painel. Dá para trocar no alto da tela (🏢). "Todos os departamentos" mostra tudo. As permissões de cada perfil não mudam: o filtro só escolhe *de qual setor* mostrar o que a pessoa já podia ver. Demandas entram no setor do responsável.
-- **Compromisso particular (⏰, no Calendário):** a pessoa informa o dia e o horário (ou o dia inteiro), sem motivo. Todos veem "ausente" no calendário; a pessoa recebe um convite de agenda (.ics) que marca o horário como ocupado na Google Agenda (se não aparecer sozinho, é só clicar em "Sim" no convite); a chefia imediata e o RH recebem aviso. Não precisa aprovação. Cancelar (pela própria pessoa ou pelo RH) libera o horário e manda o cancelamento do convite. Os registros ficam na aba **Compromissos**, criada sozinha.
+- **Compromisso particular (⏰, no Calendário):** a pessoa informa o dia e o horário (ou o dia inteiro), sem motivo. Todos veem "ausente" no calendário; a pessoa recebe um convite de agenda (.ics) que marca o horário como ocupado na Google Agenda (se não aparecer sozinho, é só clicar em "Sim" no convite); a chefia imediata e o DP recebem aviso. Não precisa aprovação. Cancelar (pela própria pessoa ou pelo DP) libera o horário e manda o cancelamento do convite. Os registros ficam na aba **Compromissos**, criada sozinha.
 - **Aniversariantes:** vêm da coluna *Data de nascimento* da aba Pessoas (opcional). A rotina diária manda um recado para toda a equipe no dia (29/02 vira 28/02 nos anos que não são bissextos). No app aparecem em Meu painel e no Calendário, só com dia e mês. Menu da planilha: *Enviar o recado de aniversário de hoje*.
+
+
+## Departamentos oficiais
+
+O login mostra, nesta ordem: **Departamento Pessoal (DP)**, **TI**, **Coordenadores** e **Colaboradores** (coluna Setor de Equipe e Pessoas; a coluna Setor da Equipe tem a lista). Licitações e Contratos fazem parte do DP (o cargo continua dizendo "Analista de licitações" etc.). O antigo perfil "RH" agora se chama **DP**; valores antigos "RH" na planilha são lidos como DP.

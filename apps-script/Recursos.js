@@ -1,5 +1,5 @@
 /**
- * APP WEB - pedidos ao RH, linha do tempo (comentários e alterações) e anexos.
+ * APP WEB - pedidos ao DP, linha do tempo (comentários e alterações) e anexos.
  *
  * Linha do tempo: aba "Comentários", uma linha por evento, ligada à demanda pela
  * coluna Referência (sistema) da aba Prazos.
@@ -73,7 +73,7 @@ function appComentar(simular, linha, tarefaConferida, texto) {
 }
 
 /**
- * Avisa "o outro lado": se quem escreveu foi o responsável (ou o RH), avisa o solicitante do pedido;
+ * Avisa "o outro lado": se quem escreveu foi o responsável (ou o DP), avisa o solicitante do pedido;
  * se foi outra pessoa, avisa o responsável.
  */
 function avisarComentario_(it, u, acao, texto) {
@@ -149,7 +149,7 @@ function appBaixarAnexo(simular, arquivoId) {
   return { nome: String(reg[7] || blob.getName()), tipo: blob.getContentType(), base64: Utilities.base64Encode(blob.getBytes()) };
 }
 
-/* ================= PEDIDOS AO RH ================= */
+/* ================= PEDIDOS AO DP ================= */
 
 function appMeusPedidos(simular) {
   const u = usuarioApp_(simular);
@@ -197,7 +197,7 @@ function appNovoPedido(simular, dados) {
     aba.getRange(linha, COL.PRAZO).setValue(chaveData_(prazo));
     aba.getRange(linha, COL.STATUS, 1, 5).setValues([[
       'Pendente', tipo.prioridade, 'Pedido feito pelo app por ' + u.emailPedidos + '.',
-      resp ? '' : 'Novo: aguardando resumo', 'App web - pedido ao RH'
+      resp ? '' : 'Novo: aguardando resumo', 'App web - pedido ao DP'
     ]]);
     aba.getRange(linha, COL.RECEBIDO).setValue(chaveData_(agora));
     aba.getRange(linha, COL.REFERENCIA).setValue(ref);
@@ -208,10 +208,10 @@ function appNovoPedido(simular, dados) {
 
   try {
     MailApp.sendEmail({
-      to: u.emailPedidos, name: 'RH - Controle de Prazos',
+      to: u.emailPedidos, name: 'DP - Controle de Prazos',
       subject: 'Recebemos seu pedido: ' + tipo.tipo,
       htmlBody: '<div style="font-family:Arial;font-size:14px"><p>Olá, ' + nome + '.</p>' +
-        '<p>Recebemos seu pedido e ele já está com a equipe do RH.</p><table>' +
+        '<p>Recebemos seu pedido e ele já está com a equipe do DP.</p><table>' +
         linhaTabela_('Pedido', tipo.tipo) + linhaTabela_('Descrição', descricao) +
         linhaTabela_('Prazo de resposta', formatar_(prazo)) + '</table>' +
         botaoApp_(ref, 'Acompanhar o pedido no app') + '</div>'
@@ -222,9 +222,9 @@ function appNovoPedido(simular, dados) {
   return { linha: linha, prazo: formatar_(prazo) };
 }
 
-/* ================= PEDIDOS AO RH (visão de quem atende) ================= */
+/* ================= PEDIDOS AO DP (visão de quem atende) ================= */
 
-/** Todos os pedidos feitos ao RH: novos (pendentes), em atendimento e resolvidos nos últimos 30 dias. */
+/** Todos os pedidos feitos ao DP: novos (pendentes), em atendimento e resolvidos nos últimos 30 dias. */
 function appPedidosRH(ctx) {
   const u = usuarioApp_(ctx);
   exigir_(u, 'rh');
@@ -241,7 +241,7 @@ function appPedidosRH(ctx) {
   };
 }
 
-/** Quem é do RH pega o pedido: vira responsável, status Em andamento, e o colaborador é avisado. */
+/** Quem é do DP pega o pedido: vira responsável, status Em andamento, e o colaborador é avisado. */
 function appAssumirPedido(ctx, linha, tarefaConferida) {
   const u = usuarioApp_(ctx);
   exigir_(u, 'rh');
@@ -252,7 +252,7 @@ function appAssumirPedido(ctx, linha, tarefaConferida) {
   try {
     const aba = planilha_().getSheetByName(ABA_PRAZOS);
     it = carregarDemanda_(aba, linha, tarefaConferida);
-    if (it.ref.indexOf('PD|') !== 0) throw new Error('Isto não é um pedido ao RH.');
+    if (it.ref.indexOf('PD|') !== 0) throw new Error('Isto não é um pedido ao DP.');
     if (!it.aberto) throw new Error('Este pedido já foi encerrado.');
     if (it.status === 'Em andamento' && it.responsavel && it.responsavel !== u.nome) throw new Error('Este pedido já está com ' + it.responsavel + '.');
     aba.getRange(it.linha, COL.RESPONSAVEL).setValue(u.nome);
@@ -265,8 +265,8 @@ function appAssumirPedido(ctx, linha, tarefaConferida) {
   const solicitante = it.ref.split('|')[1];
   if (emailValido_(solicitante)) {
     try {
-      MailApp.sendEmail({ to: solicitante, name: 'RH - Controle de Prazos', subject: 'Seu pedido está em atendimento: ' + String(it.tarefa).slice(0, 80),
-        htmlBody: '<div style="font-family:Arial;font-size:14px"><p>Seu pedido ao RH está agora com <b>' + u.nome + '</b>.</p><p style="color:#555">' + it.tarefa +
+      MailApp.sendEmail({ to: solicitante, name: 'DP - Controle de Prazos', subject: 'Seu pedido está em atendimento: ' + String(it.tarefa).slice(0, 80),
+        htmlBody: '<div style="font-family:Arial;font-size:14px"><p>Seu pedido ao DP está agora com <b>' + u.nome + '</b>.</p><p style="color:#555">' + it.tarefa +
           '</p>' + botaoApp_(it.ref, 'Ver o pedido') + '</div>' });
     } catch (e) { registrarErro_('aviso de pedido assumido', e); }
   }

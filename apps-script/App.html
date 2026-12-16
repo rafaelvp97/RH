@@ -361,8 +361,8 @@
     });
   }
 
-  const NOMES_ABAS = { aprovacoes: 'Aprovações', pedidosrh: 'Pedidos ao RH', chamados: 'Chamados', meuschamados: 'Meus chamados', ti: 'Usuários e senhas', tisaude: 'Saúde e capacidade', tiferr: 'Ferramentas', meupainel: 'Meu painel', minhas: 'Minhas demandas', painel: 'Painel do coordenador', calendario: 'Calendário', contratos: 'Contratos e certidões',
-    rh: 'RH', pedidos: 'Meus pedidos ao RH', acessos: 'Acessos' };
+  const NOMES_ABAS = { aprovacoes: 'Aprovações', pedidosrh: 'Pedidos ao DP', chamados: 'Chamados', meuschamados: 'Meus chamados', ti: 'Usuários e senhas', tisaude: 'Saúde e capacidade', tiferr: 'Ferramentas', meupainel: 'Meu painel', minhas: 'Minhas demandas', painel: 'Painel do coordenador', calendario: 'Calendário', contratos: 'Contratos e certidões',
+    rh: 'DP', pedidos: 'Meus pedidos ao DP', acessos: 'Acessos' };
 
   /** Para quem vê tudo (Coordenador e TI), as abas ficam agrupadas em menus ("cascata"). */
   const GRUPOS_ABAS = [
@@ -375,7 +375,7 @@
     { nome: 'Administração', abas: ['acessos'] }
   ];
   const NOMES_NO_MENU = { painel: 'Painel do coordenador', meupainel: 'Meu painel', minhas: 'Minhas demandas', calendario: 'Calendário',
-    chamados: 'Painel de chamados', meuschamados: 'Meus chamados', rh: 'RH: colaboradores e férias', pedidosrh: 'Pedidos ao RH', aprovacoes: 'Aprovações de férias e afastamentos', pedidos: 'Meus pedidos ao RH',
+    chamados: 'Painel de chamados', meuschamados: 'Meus chamados', rh: 'Departamento Pessoal (DP): colaboradores e férias', pedidosrh: 'Pedidos ao DP', aprovacoes: 'Aprovações de férias e afastamentos', pedidos: 'Meus pedidos ao DP',
     acessos: 'Acessos', ti: 'Usuários e senhas', tisaude: 'Saúde e capacidade', tiferr: 'Ferramentas' };
 
   function usaCascata() { const p = estado.ctx.usuario.perfil; return p === 'Coordenador' || p === 'TI'; }
@@ -589,14 +589,14 @@
   }
 
   /* ---------- Férias e afastamentos: pedir ---------- */
-  const SELO_SOL = { 'Aguardando a chefia': 'Vence', 'Aguardando o RH': 'Vence', 'Aprovada': 'No', 'Recusada': 'Atrasado', 'Cancelada': 'Encerrado' };
+  const SELO_SOL = { 'Aguardando a chefia': 'Vence', 'Aguardando o DP': 'Vence', 'Aprovada': 'No', 'Recusada': 'Atrasado', 'Cancelada': 'Encerrado' };
   function carregarMinhasSolicitacoes() {
     chamar('appMinhasSolicitacoes', S()).then(function (lista) {
       if (!$('minhasSol')) return;
       $('minhasSol').innerHTML = lista.length ? '<div class="lista">' + lista.map(function (s) {
         return '<div class="cartao ' + (SELO_SOL[s.situacao] || 'def') + '" style="cursor:default"><div class="t">' + (s.tipo === 'Férias' ? '🏖 Férias' : '🩺 ' + esc(s.subtipo)) +
           ' · ' + esc(s.periodo) + '</div><div class="lado"><span class="selo ' + (SELO_SOL[s.situacao] || 'def') + '">' + esc(s.situacao) + '</span>' +
-          (s.situacao === 'Aguardando a chefia' || s.situacao === 'Aguardando o RH' ? '<button class="btn claro fino" data-cancsol="' + esc(s.id) + '">Cancelar</button>' : '') + '</div>' +
+          (s.situacao === 'Aguardando a chefia' || s.situacao === 'Aguardando o DP' ? '<button class="btn claro fino" data-cancsol="' + esc(s.id) + '">Cancelar</button>' : '') + '</div>' +
           '<div class="meta">' + esc(s.id) + ' · pedido em ' + esc(dataBR(s.pedidaEm)) +
           (s.tipo === 'Férias' ? ' · chefia: ' + esc(s.chefia) : '') + (s.decididaPor ? ' · decidido por ' + esc(s.decididaPor) + ' em ' + esc(dataBR(s.decididaEm)) : '') +
           (s.motivo ? '<br><b>Motivo:</b> ' + esc(s.motivo) : '') + '</div></div>';
@@ -605,7 +605,7 @@
         b.onclick = function () {
           if (b.getAttribute('data-confirmar') !== '1') { b.setAttribute('data-confirmar', '1'); b.textContent = 'Confirmar cancelamento'; return; }
           b.disabled = true;
-          chamar('appCancelarSolicitacao', S(), b.getAttribute('data-cancsol')).then(function () { aviso('Solicitação cancelada. O RH foi avisado.'); carregarMinhasSolicitacoes(); })
+          chamar('appCancelarSolicitacao', S(), b.getAttribute('data-cancsol')).then(function () { aviso('Solicitação cancelada. O DP foi avisado.'); carregarMinhasSolicitacoes(); })
             .catch(function (e) { b.disabled = false; aviso(msgErro(e), true); });
         };
       });
@@ -613,7 +613,7 @@
   }
   function diasEntre(a, b) { if (!a || !b) return 0; return Math.round((new Date(b + 'T12:00') - new Date(a + 'T12:00')) / 86400000); }
   function janelaFerias() {
-    const h = '<div class="info">Escolha o primeiro dia de férias e o dia em que você <b>volta ao trabalho</b>. O pedido vai para a sua chefia imediata aceitar ou recusar, e o RH acompanha.</div>' +
+    const h = '<div class="info">Escolha o primeiro dia de férias e o dia em que você <b>volta ao trabalho</b>. O pedido vai para a sua chefia imediata aceitar ou recusar, e o DP acompanha.</div>' +
       '<div class="grade"><div><label>Primeiro dia de férias *</label><input type="date" id="fIni"></div>' +
       '<div><label>Volta ao trabalho *</label><input type="date" id="fVolta"></div>' +
       '<div class="inteira dica" id="fDias">Pelo menos 5 dias. Pela CLT, um dos períodos precisa ter 14 dias ou mais.</div>' +
@@ -637,12 +637,12 @@
   }
   function janelaAfastamentoColab() {
     const tipos = estado.ctx.listas.tiposAfastamento.filter(function (t) { return t !== 'Férias'; });
-    const h = '<div class="info">Avise o RH sobre um atestado ou licença. O RH confere e confirma. Depois de enviar, <b>anexe o atestado</b> no pedido (Meus pedidos ao RH). Não escreva diagnóstico nem CID.</div>' +
+    const h = '<div class="info">Avise o DP sobre um atestado ou licença. O DP confere e confirma. Depois de enviar, <b>anexe o atestado</b> no pedido (Meus pedidos ao DP). Não escreva diagnóstico nem CID.</div>' +
       '<div class="grade"><div class="inteira"><label>Tipo *</label><select id="aTipoC">' + opcoes(tipos, '', 'Escolha…') + '</select></div>' +
       '<div><label>Primeiro dia afastado *</label><input type="date" id="aIniC"></div>' +
       '<div><label>Volta ao trabalho (previsão) *</label><input type="date" id="aVoltaC"></div>' +
       '<div class="inteira"><label>Observação</label><input id="aObsC" maxlength="500" placeholder="Opcional"></div></div>' +
-      '<div class="acoes"><button class="btn claro" id="aCancC">Cancelar</button><button class="btn" id="aEnviarC">Enviar ao RH</button></div>';
+      '<div class="acoes"><button class="btn claro" id="aCancC">Cancelar</button><button class="btn" id="aEnviarC">Enviar ao DP</button></div>';
     abrirJanela('🩺 Informar afastamento', h);
     $('aCancC').onclick = fecharJanela;
     $('aEnviarC').onclick = function () {
@@ -650,12 +650,12 @@
       if (!d.tipo || !d.inicio || !d.volta) { aviso('Preencha o tipo, o início e a volta.', true); return; }
       this.disabled = true;
       chamar('appInformarAfastamento', S(), d).then(function (r) {
-        fecharJanela(); aviso('Aviso ' + r.id + ' enviado ao RH.'); carregarAba();
+        fecharJanela(); aviso('Aviso ' + r.id + ' enviado ao DP.'); carregarAba();
       }).catch(function (e) { $('aEnviarC').disabled = false; aviso(msgErro(e), true); });
     };
   }
 
-  /* ---------- Aprovações (chefia e RH) ---------- */
+  /* ---------- Aprovações (chefia e DP) ---------- */
   function telaAprovacoes(d) {
     let h = '<div class="barra"><h1>Aprovações</h1></div>';
     h += '<div class="kpis">' + kpi(d.pendentes.length, 'Esperando a sua decisão', d.pendentes.length ? 'vermelho' : 'verde') +
@@ -680,7 +680,7 @@
         const s = mapa[b.getAttribute('data-aceitar')];
         b.disabled = true;
         chamar('appDecidirSolicitacao', S(), s.id, true, '').then(function () {
-          aviso(s.tipo === 'Férias' ? 'Férias de ' + s.nome + ' aprovadas: já estão no calendário e o RH recebeu o pedido.' : 'Afastamento de ' + s.nome + ' confirmado e registrado.');
+          aviso(s.tipo === 'Férias' ? 'Férias de ' + s.nome + ' aprovadas: já estão no calendário e o DP recebeu o pedido.' : 'Afastamento de ' + s.nome + ' confirmado e registrado.');
           carregarAba();
         }).catch(function (e) { b.disabled = false; aviso(msgErro(e), true); });
       };
@@ -702,10 +702,10 @@
     });
   }
 
-  /* ---------- Pedidos ao RH (visão do RH) ---------- */
+  /* ---------- Pedidos ao DP (visão do DP) ---------- */
   function telaPedidosRH(d) {
-    let h = '<div class="barra"><h1>Pedidos ao RH</h1></div>';
-    h += '<div class="kpis">' + kpi(d.novos.length, 'Novos, aguardando o RH', d.novos.length ? 'vermelho' : 'verde') +
+    let h = '<div class="barra"><h1>Pedidos ao DP</h1></div>';
+    h += '<div class="kpis">' + kpi(d.novos.length, 'Novos, aguardando o DP', d.novos.length ? 'vermelho' : 'verde') +
       kpi(d.atendimento.length, 'Em atendimento', 'amarelo') + kpi(d.atrasados, 'Atrasados', d.atrasados ? 'vermelho' : 'verde') +
       kpi(d.resolvidos.length, 'Resolvidos nos últimos 30 dias', 'verde') + '</div>';
     const col = function (titulo, id, itens, comAssumir) {
@@ -735,7 +735,7 @@
     let h = '<div class="barra"><h1>Meus chamados</h1><button class="btn" id="novoCh">+ Abrir chamado</button></div>';
     h += '<div class="info">Computador, impressora, internet, sistema ou acesso com problema? Abra um chamado para a <b>TI</b>. ' +
       'Também dá para abrir para a <b>Coordenação</b>. A área recebe na hora e você acompanha por aqui. O botão <b>🛠 Abrir chamado</b> fica sempre no topo da tela. ' +
-      'Para assuntos de RH, use <b>Meus pedidos ao RH</b>, no menu do seu nome (canto de cima).</div>';
+      'Para assuntos de DP, use <b>Meus pedidos ao DP</b>, no menu do seu nome (canto de cima).</div>';
     h += '<h3>Em andamento</h3>' + (d.abertos.length ? '<div class="lista" id="mcAb">' + d.abertos.map(cartaoChamado).join('') + '</div>' : '<div class="vazio">Nenhum chamado em andamento.</div>');
     if (d.encerrados.length) h += '<h3>Encerrados</h3><div class="lista" id="mcEn">' + d.encerrados.map(cartaoChamado).join('') + '</div>';
     $('conteudo').innerHTML = h;
@@ -1227,7 +1227,7 @@
     const x = new Date(); const hoje = x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2);
     const h = '<div class="info">Registre quando você vai estar fora por um <b>compromisso particular</b> (consulta, banco, assunto pessoal). ' +
       'Não precisa dizer o motivo. Todos veem no calendário que você estará <b>ausente</b>, a sua <b>Google Agenda fica bloqueada</b> nesse horário para ninguém marcar reunião, ' +
-      'e a sua chefia e o RH recebem um aviso. Não precisa aprovação.</div>' +
+      'e a sua chefia e o DP recebem um aviso. Não precisa aprovação.</div>' +
       '<div class="grade"><div><label>Dia *</label><input type="date" id="cpData" min="' + hoje + '" value="' + hoje + '"></div>' +
       '<div><label class="lembrar" style="margin-top:26px"><input type="checkbox" id="cpInteiro"> O dia inteiro</label></div>' +
       '<div><label>Das *</label><input type="time" id="cpIni" value="14:00"></div>' +
@@ -1296,7 +1296,7 @@
       h = '<div class="info alerta" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">' +
         '<span>Este chamado ainda não tem ninguém atendendo.</span><button class="btn fino" id="dAssumir">Assumir o chamado</button></div>' + h;
     }
-    abrirJanela(it.ehChamado ? it.processo + ' · ' + (it.area || it.orgao) : (it.ehPedido ? 'Pedido ao RH' : 'Demanda'), h);
+    abrirJanela(it.ehChamado ? it.processo + ' · ' + (it.area || it.orgao) : (it.ehPedido ? 'Pedido ao DP' : 'Demanda'), h);
     if ($('dAssumir')) $('dAssumir').onclick = function () {
       this.disabled = true;
       chamar('appAssumirChamado', S(), it.linha, it.tarefa).then(function () { fecharJanela(); aviso('Chamado assumido. Ele está agora em Minhas demandas.'); carregarAba(); })
@@ -1394,9 +1394,9 @@
     };
   }
 
-  /* ---------- Meus pedidos ao RH ---------- */
+  /* ---------- Meus pedidos ao DP ---------- */
   function telaPedidos(d) {
-    let h = '<div class="barra"><h1>Meus pedidos ao RH</h1><div style="display:flex;gap:8px;flex-wrap:wrap">' +
+    let h = '<div class="barra"><h1>Meus pedidos ao DP</h1><div style="display:flex;gap:8px;flex-wrap:wrap">' +
       '<button class="btn claro" id="btnFerias">🏖 Solicitar férias</button><button class="btn claro" id="btnAfast">🩺 Informar afastamento</button>' +
       '<button class="btn" id="novoPed">+ Outro pedido</button></div></div>';
     h += '<div class="kpis">' + kpi(d.abertos.length, 'Em andamento') + kpi(d.encerrados.length, 'Concluídos ou cancelados', 'verde') + '</div>';
@@ -1438,7 +1438,7 @@
       '<div><label>Precisa até (opcional)</label><input type="date" id="pAte"></div></div>' +
       '<div class="dica">Não envie diagnóstico, CID ou dados de saúde por aqui. Atestados: escolha o tipo e anexe depois de enviar o pedido.</div>' +
       '<div class="acoes"><button class="btn claro" id="pCancelar">Cancelar</button><button class="btn" id="pEnviar">Enviar pedido</button></div>';
-    abrirJanela('Novo pedido ao RH', h);
+    abrirJanela('Novo pedido ao DP', h);
     $('pTipo').onchange = function () {
       const t = tipos.filter(function (x) { return x.tipo === $('pTipo').value; })[0];
       $('pExpl').textContent = t ? (t.explicacao ? t.explicacao + '. ' : '') + 'Prazo de resposta: ' + t.dias + ' dias úteis.' : '';
@@ -1455,7 +1455,7 @@
     };
   }
 
-  /* ---------- RH ---------- */
+  /* ---------- DP ---------- */
   function telaRH(d) {
     const k = d.kpis;
     let h = '<div class="barra"><h1>Gestão de pessoas <span class="dep-tag">' + esc(nomeDep()) + '</span></h1><div style="display:flex;gap:8px;flex-wrap:wrap">' +
@@ -1532,7 +1532,7 @@
       '<div><label>Vínculo</label><select id="p_vinculo">' + opcoes(l.vinculos, v.vinculo, '-') + '</select></div>' +
       '<div><label>Gestor imediato</label><input id="p_gestor" list="listaGestores" value="' + esc(v.gestor || '') + '"><datalist id="listaGestores">' +
       l.responsaveis.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist></div>' +
-      campo('email', 'E-mail', 'email', { dica: 'Com o e-mail, o colaborador acessa o app para fazer pedidos ao RH.' }) + campo('admissao', 'Data de admissão', 'date') +
+      campo('email', 'E-mail', 'email', { dica: 'Com o e-mail, o colaborador acessa o app para fazer pedidos ao DP.' }) + campo('admissao', 'Data de admissão', 'date') +
       campo('fimContrato', 'Fim do contrato', 'date', { dica: 'Estagiário, aprendiz, temporário ou PJ.' }) +
       campo('feriasGozadas', 'Períodos de férias já gozados', 'number', { dica: 'Recém-admitido = 0.' }) +
       campo('proximoExame', 'Próximo exame periódico (ASO)', 'date') + campo('desligamento', 'Data de desligamento', 'date') +
@@ -1613,7 +1613,7 @@
     };
   }
 
-  /* ---------- gráficos do RH ---------- */
+  /* ---------- gráficos do DP ---------- */
   function graficosRH(g) {
     limparGraficos();
     if (typeof Chart === 'undefined') return;
@@ -1637,7 +1637,7 @@
       datasets: [Object.assign({ label: 'Colaboradores', data: vazio(g.setores).map(function (x) { return x.total; }), backgroundColor: COR.azul }, barra)] }, options: opc(true) }));
   }
 
-  /* ---------- férias e afastamentos (calendário do RH) ---------- */
+  /* ---------- férias e afastamentos (calendário do DP) ---------- */
   function moverAus(delta) {
     let m = estado.aus.mes + delta, a = estado.aus.ano;
     if (m < 1) { m = 12; a--; } if (m > 12) { m = 1; a++; }
@@ -1832,9 +1832,9 @@
     let h = '<div class="barra"><h1>Acessos ao app</h1><button class="btn" id="novoAc">+ Cadastrar pessoa</button></div>';
     h += '<div class="kpis">' + kpi(ativos, 'Contas ativas', 'verde') + kpi(d.equipe.length - ativos, 'Aguardando ativação', d.equipe.length - ativos ? 'amarelo' : 'cinza') + '</div>';
     h += '<div class="info"><b>Hierarquia</b><br>' +
-      '<b>Coordenador</b>: controle geral (painel, todas as demandas, contratos e certidões, RH e acessos).<br>' +
-      '<b>RH</b>: colaboradores, afastamentos, férias e prazos de pessoal, além das próprias demandas.<br>' +
-      '<b>Colaborador</b>: Meu painel, Minhas demandas, Calendário e Pedidos ao RH.<br>' +
+      '<b>Coordenador</b>: controle geral (painel, todas as demandas, contratos e certidões, DP e acessos).<br>' +
+      '<b>DP</b>: colaboradores, afastamentos, férias e prazos de pessoal, além das próprias demandas.<br>' +
+      '<b>Colaborador</b>: Meu painel, Minhas demandas, Calendário e Pedidos ao DP.<br>' +
       'Só entra no app quem estiver com o acesso <b>Ativo</b>. Ao ativar, a pessoa recebe um e-mail com o link.<br>' +
       'Coordenador (Configurações): ' + esc(d.coordenador || '-') + ' · TI (Configurações): ' + esc(d.manutencao || '-') + '</div>';
     let setorAtual = null;
@@ -1865,7 +1865,7 @@
 
   function janelaAcesso(p, perfis, setores) {
     const v = p || {};
-    const DESC_PERFIL = { 'Colaborador': 'Colaborador (estagiários e equipe em geral)', 'RH': 'RH (licitações, contratos e RH)', 'Coordenador': 'Coordenador (controle geral)', 'TI': 'TI (suporte e manutenção)' };
+    const DESC_PERFIL = { 'Colaborador': 'Colaborador (estagiários e equipe em geral)', 'DP': 'DP (Departamento Pessoal, licitações e contratos)', 'Coordenador': 'Coordenador (controle geral)', 'TI': 'TI (suporte e manutenção)' };
     let h = '<div class="grade">' + campoTxt('acNome', 'Nome *', v.nome, 'text', 'É o nome que aparece como responsável nas demandas.') +
       campoTxt('acEmail', 'E-mail *', v.email, 'email', 'O e-mail da empresa com que a pessoa entra no app.') +
       campoTxt('acFunc', 'Função / cargo', v.funcao) +
@@ -1875,7 +1875,7 @@
       perfis.map(function (x) { return '<option value="' + esc(x) + '"' + (x === v.perfil ? ' selected' : '') + '>' + esc(DESC_PERFIL[x] || x) + '</option>'; }).join('') + '</select></div>' +
       '<div><label>Acesso ao app</label><select id="acAtivo"><option value="1"' + (v.ativo ? ' selected' : '') + '>Ativo (pode entrar)</option>' +
       '<option value="0"' + (!v.ativo ? ' selected' : '') + '>Inativo (não entra)</option></select></div></div>' +
-      '<div class="dica">Colaborador: Meu painel, Minhas demandas, Calendário e Pedidos ao RH. RH: também colaboradores e prazos de pessoal. Coordenador: controle geral. TI: acesso total, Área de TI e chamados.</div>' +
+      '<div class="dica">Colaborador: Meu painel, Minhas demandas, Calendário e Pedidos ao DP. DP: também colaboradores e prazos de pessoal. Coordenador: controle geral. TI: acesso total, Área de TI e chamados.</div>' +
       '<div class="acoes" style="justify-content:space-between">' + (p ? '<button class="btn claro" id="acRem" style="color:var(--vermelho);border-color:var(--vermelho)">Remover acesso</button>' : '<span></span>') +
       '<div style="display:flex;gap:8px"><button class="btn claro" id="acCanc">Cancelar</button><button class="btn" id="acSalvar">Salvar</button></div></div>';
     abrirJanela(p ? 'Acesso de ' + v.nome : 'Nova pessoa na equipe', h);
@@ -1885,7 +1885,7 @@
         setor: $('acSetor').value, ativo: $('acAtivo').value === '1', nomeOriginal: p ? p.nome : '' };
       const falta = !d.nome.trim() ? 'acNome' : !d.email.trim() ? 'acEmail' : !d.setor.trim() ? 'acSetor' : !d.perfil ? 'acPerf' : '';
       if (falta) {
-        aviso({ acNome: 'Informe o nome.', acEmail: 'Informe o e-mail.', acSetor: 'Informe o setor.', acPerf: 'Escolha o perfil: Colaborador, RH, Coordenador ou TI.' }[falta], true);
+        aviso({ acNome: 'Informe o nome.', acEmail: 'Informe o e-mail.', acSetor: 'Informe o setor.', acPerf: 'Escolha o perfil: Colaborador, DP, Coordenador ou TI.' }[falta], true);
         $(falta).focus(); $(falta).classList.add('campo-erro'); setTimeout(function () { $(falta).classList.remove('campo-erro'); }, 2500);
         return;
       }

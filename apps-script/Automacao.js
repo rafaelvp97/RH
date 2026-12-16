@@ -14,7 +14,7 @@
  *  7. GESTÃO DE PESSOAS: a partir das abas Pessoas, Afastamentos e Capacitação, cria
  *     sozinho os prazos de férias (CLT), contrato de experiência, fim de contrato, exames,
  *     retornos de afastamento e capacitações que vencem.
- *  8. PEDIDOS: um Google Forms para os colaboradores pedirem coisas ao RH; cada pedido
+ *  8. PEDIDOS: um Google Forms para os colaboradores pedirem coisas ao DP; cada pedido
  *     vira demanda, o colaborador recebe confirmação e é avisado quando for concluído.
  * 14. HISTÓRICO DE ALTERAÇÕES: cada mudança feita à mão nas abas principais fica registrada.
  * 15. TESTE DE SAÚDE: confere todo dia se a automação está rodando e avisa quem faz a manutenção.
@@ -27,7 +27,7 @@
  *  6. FERIADOS: em dezembro, lembra o coordenador de incluir o calendário do ano
  *     seguinte, se a aba Feriados ainda não tiver essas datas.
  *
- * 16. APP WEB: telas para a equipe, o coordenador e o RH (arquivo WebApp).
+ * 16. APP WEB: telas para a equipe, o coordenador e o DP (arquivo WebApp).
  *
  * Este código é publicado pelo GitHub (repositório rafaelvp97/RH): cada commit na branch
  * main atualiza o Apps Script da planilha sozinho. Não edite direto no editor do Apps
@@ -374,8 +374,8 @@ function criarFormularioPedidos_() {
   if (id) { try { form = FormApp.openById(id); } catch (e) { form = null; } }
 
   if (!form) {
-    form = FormApp.create('Pedidos ao RH');
-    form.setDescription('Use este formulário para fazer pedidos ao RH. Você recebe uma confirmação por e-mail com o prazo de resposta e outro e-mail quando o pedido for concluído. Não envie diagnósticos médicos nem CPF por aqui.');
+    form = FormApp.create('Pedidos ao DP');
+    form.setDescription('Use este formulário para fazer pedidos ao DP. Você recebe uma confirmação por e-mail com o prazo de resposta e outro e-mail quando o pedido for concluído. Não envie diagnósticos médicos nem CPF por aqui.');
     form.setConfirmationMessage('Pedido recebido. Você vai receber uma confirmação por e-mail com o prazo de resposta.');
     form.addTextItem().setTitle(PERGUNTAS.nome).setRequired(true);
     form.addTextItem().setTitle(PERGUNTAS.matricula).setRequired(true);
@@ -385,7 +385,7 @@ function criarFormularioPedidos_() {
     form.addMultipleChoiceItem().setTitle(PERGUNTAS.tipo).setRequired(true);
     form.addParagraphTextItem().setTitle(PERGUNTAS.descricao).setRequired(true);
     form.addDateItem().setTitle(PERGUNTAS.ate).setRequired(false)
-      .setHelpText('Preencha só se houver uma data limite. Se ficar em branco, vale o prazo padrão do RH.');
+      .setHelpText('Preencha só se houver uma data limite. Se ficar em branco, vale o prazo padrão do DP.');
     ligarFormularioAPlanilha_(form, 'formPedidos', 'Pedidos (respostas)');
   }
 
@@ -448,10 +448,10 @@ function processarPedidos_() {
     existentes[ref] = true;
 
     if (emailValido_(email)) MailApp.sendEmail({
-      to: email, name: 'RH - Controle de Prazos',
+      to: email, name: 'DP - Controle de Prazos',
       subject: 'Recebemos seu pedido: ' + tipoNome,
       htmlBody: '<div style="font-family:Arial;font-size:14px"><p>Olá, ' + nome + '.</p>' +
-        '<p>Recebemos seu pedido e ele já está com a equipe do RH.</p><table>' +
+        '<p>Recebemos seu pedido e ele já está com a equipe do DP.</p><table>' +
         linhaTabela_('Pedido', tipoNome) + linhaTabela_('Descrição', descricao) +
         linhaTabela_('Prazo de resposta', formatar_(prazo)) + '</table>' +
         '<p>Você vai receber outro e-mail quando o pedido for concluído.</p>' +
@@ -476,10 +476,10 @@ function avisarPedidosConcluidos_() {
     if (ref.indexOf('PD|') !== 0 || !/conclu/i.test(String(l[COL.STATUS - 1])) || registro.indexOf('Solicitante avisado') > -1) return;
     const email = ref.split('|')[1];
     if (emailValido_(email)) MailApp.sendEmail({
-      to: email, name: 'RH - Controle de Prazos',
+      to: email, name: 'DP - Controle de Prazos',
       subject: 'Seu pedido foi concluído',
       htmlBody: '<div style="font-family:Arial;font-size:14px"><p>Olá.</p>' +
-        '<p>O pedido abaixo foi concluído pelo RH:</p><p><b>' + l[COL.TAREFA - 1] + '</b></p>' +
+        '<p>O pedido abaixo foi concluído pelo DP:</p><p><b>' + l[COL.TAREFA - 1] + '</b></p>' +
         (l[COL.OBS - 1] ? '<p>Observações: ' + l[COL.OBS - 1] + '</p>' : '') +
         botaoApp_(ref, 'Ver o pedido no app') +
         '<p>Se precisar de algo mais, faça um novo pedido' + (urlApp_() ? ' pelo app.' : ' pelo formulário.') + '</p></div>'
@@ -799,7 +799,7 @@ function montarEEnviarRelatorio_(inicio, fim) {
     '<a href="' + ss.getUrl() + '">Abrir a planilha</a></p></div>';
 
   const anexos = [];
-  ['Painel', 'Painel RH'].forEach(function (nome) {
+  ['Painel', 'Painel DP'].forEach(function (nome) {
     const a = ss.getSheetByName(nome);
     if (!a) return;
     try {
@@ -821,7 +821,7 @@ function origemDe_(o) {
   if (o.indexOf('E-mail') === 0) return 'E-mail';
   if (o.indexOf('Formulário de pedidos') === 0) return 'Formulário de pedidos';
   if (o.indexOf('Formulário da equipe') === 0) { const c = o.split(' - ')[1]; return c ? c : 'Formulário da equipe'; }
-  if (o.indexOf('Aba ') === 0) return 'Gerada pelo RH (automática)';
+  if (o.indexOf('Aba ') === 0) return 'Gerada pelo DP (automática)';
   if (o.indexOf('Tarefa recorrente') === 0) return 'Tarefa recorrente';
   if (o.indexOf('App web') === 0) return 'App web';
   return 'Digitada na planilha';

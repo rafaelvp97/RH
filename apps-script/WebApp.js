@@ -1,12 +1,12 @@
 /**
- * APP WEB - telas para a equipe, o coordenador, o RH e os colaboradores.
+ * APP WEB - telas para a equipe, o coordenador, o DP e os colaboradores.
  *
  * Quem entra e o que vê:
- *  - Colaborador: qualquer pessoa ativa da aba Pessoas (pelo e-mail). Vê "Meus pedidos ao RH".
+ *  - Colaborador: qualquer pessoa ativa da aba Pessoas (pelo e-mail). Vê "Meus pedidos ao DP".
  *  - Equipe:      quem está na aba Equipe. Minhas demandas, calendário e registrar demanda.
  *  - Coordenador: Painel com gráficos, calendário de todos; muda prazo, responsável e prioridade.
  *                 O e-mail do coordenador da aba Configurações também vira Coordenador.
- *  - RH:          Pessoas, afastamentos e prazos de pessoal.
+ *  - DP:          Pessoas, afastamentos e prazos de pessoal.
  *  - TI:          vê tudo, Área de TI, atende chamados e pode "ver como" outro perfil para testar.
  * O perfil de quem está na Equipe vem da coluna "Perfil no app".
  *
@@ -15,7 +15,7 @@
  * as datas Recebido em / Concluído em, o Histórico de alterações e a linha do tempo.
  */
 
-const PERFIS_APP = ['Colaborador', 'TI', 'RH', 'Coordenador'];
+const PERFIS_APP = ['Colaborador', 'TI', 'DP', 'Coordenador'];
 const STATUS_APP = ['Pendente', 'Em andamento', 'Concluído', 'Cancelado'];
 const PRIORIDADES_APP = ['Alta', 'Média', 'Baixa'];
 const VINCULOS_APP = ['CLT', 'Estagiário', 'Aprendiz', 'Temporário', 'PJ / Prestador', 'Terceirizado'];
@@ -62,10 +62,11 @@ function lerEquipeApp_() {
 function perfilNormal_(v) {
   let p = String(v || '').trim();
   if (p === 'Manutenção') p = 'TI'; // o antigo perfil Manutenção virou TI
+  if (p === 'RH') p = 'DP';         // RH passou a se chamar Departamento Pessoal (DP)
   return PERFIS_APP.indexOf(p) > -1 ? p : 'Colaborador';
 }
 
-/** Dados da aba Pessoas de quem tem este e-mail (matrícula e setor, usados nos pedidos ao RH). */
+/** Dados da aba Pessoas de quem tem este e-mail (matrícula e setor, usados nos pedidos ao DP). */
 function pessoaPorEmail_(email) {
   const aba = planilha_().getSheetByName('Pessoas');
   if (!aba || aba.getLastRow() < 2 || !email) return null;
@@ -76,7 +77,7 @@ function pessoaPorEmail_(email) {
 
 /**
  * Descobre quem está usando o app (pela sessão do login) e com qual perfil.
- * Hierarquia: TI (acesso total) · Coordenador (controle geral) > RH > Colaborador. A TI pode "ver como".
+ * Hierarquia: TI (acesso total) · Coordenador (controle geral) > DP > Colaborador. A TI pode "ver como".
  * `ctx` = { t: código da sessão, sim: {perfil, nome} }. A simulação só vale para a TI.
  * Erros que começam com "LOGIN:" fazem a tela voltar para o login.
  */
@@ -122,7 +123,7 @@ function pode_(u, acao) {
   if (ehSuporte_(u.perfil)) return true;
   const regras = {
     painel: ['Coordenador'],
-    rh: ['RH', 'Coordenador'],
+    rh: ['DP', 'Coordenador'],
     contratos: ['Coordenador'],
     acessos: ['Coordenador'],
     editarQualquerPrazo: ['Coordenador'],
@@ -141,7 +142,7 @@ function ehMeuPedido_(u, it) {
 }
 /** Pode mudar prazo, responsável e prioridade. */
 function podeGerir_(u, it) {
-  return pode_(u, 'editarQualquerPrazo') || (u.perfil === 'RH' && it.tipo === TIPO_PESSOAL) || (ehChamado_(it) && atendeArea_(u, areaDoChamado_(it)));
+  return pode_(u, 'editarQualquerPrazo') || (u.perfil === 'DP' && it.tipo === TIPO_PESSOAL) || (ehChamado_(it) && atendeArea_(u, areaDoChamado_(it)));
 }
 /** Pode ver a demanda, comentar e anexar. */
 function podeVer_(u, it) { return podeGerir_(u, it) || ehDono_(u, it) || ehMeuPedido_(u, it) || ehMeuChamado_(u, it); }
@@ -155,7 +156,7 @@ function appContexto(simular) {
   const novos = areasQueAtende_(u).length ? contarChamadosNovos_(u) : 0;
   const aprova = temAprovacoes_(u);
   // A TI tem acesso a tudo no servidor, mas o menu dela mostra só a parte técnica.
-  // Para ver as telas do negócio (painel do coordenador, contratos, RH), use "Ver como".
+  // Para ver as telas do negócio (painel do coordenador, contratos, DP), use "Ver como".
   const tecnico = u.perfil === 'TI';
   const tem = {
     chamados: areasQueAtende_(u).length > 0,
@@ -574,7 +575,7 @@ function appNovaDemanda(simular, dados) {
   }
 }
 
-/* ================= RH ================= */
+/* ================= DP ================= */
 
 const COLS_PESSOAS_APP = ['matricula', 'nome', 'cargo', 'setor', 'vinculo', 'gestor', 'email', 'admissao',
   'nascimento', 'fimContrato', 'feriasGozadas', 'proximoExame', 'desligamento', 'obs'];
