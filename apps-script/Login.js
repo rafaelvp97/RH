@@ -183,6 +183,7 @@ function appLogin(email, senha, lembrar, dep) {
   // Departamento escolhido na tela de login ('' = todos)
   const depOk = depDoCtx_({ dep: dep });
   if (String(dep || '').trim() && !depOk) throw new Error('Departamento não encontrado. Escolha outro na lista.');
+  if (!depOk && !PERMITIR_TODOS_DEPARTAMENTOS && setoresConhecidos_().length) throw new Error('Escolha o departamento.');
   return { token: criarSessao_(email, lembrar === true), trocarSenha: d.temporaria === true, dep: depOk };
 }
 

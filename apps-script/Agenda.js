@@ -38,8 +38,11 @@ function setoresConhecidos_() {
   });
 }
 
+/** "Todos os departamentos" desligado por enquanto: cada pessoa escolhe um departamento. Para religar, troque para true. */
+const PERMITIR_TODOS_DEPARTAMENTOS = false;
+
 /** Lista para a tela de login (sem login: só os nomes dos setores). */
-function appDepartamentos() { return setoresConhecidos_(); }
+function appDepartamentos() { return { lista: setoresConhecidos_(), todos: PERMITIR_TODOS_DEPARTAMENTOS }; }
 
 /** Departamento escolhido nesta sessão ('' = todos). Valor desconhecido vira "todos". */
 function depDoCtx_(ctx) {

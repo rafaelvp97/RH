@@ -192,6 +192,7 @@ function appContexto(simular) {
     areasChamado: Object.keys(AREAS_CHAMADO),
     trocarSenha: senhaTemporaria_(u.email),
     departamentos: setoresConhecidos_(),
+    todosDepartamentos: PERMITIR_TODOS_DEPARTAMENTOS,
     departamento: depDoCtx_(simular),
     meuSetor: (lerEquipeApp_().filter(function (p) { return p.email === String(u.emailPedidos || '').toLowerCase(); })[0] || {}).setor || '',
     listas: {

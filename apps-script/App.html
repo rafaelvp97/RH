@@ -32,8 +32,9 @@
   function lerDep() { try { return localStorage.getItem('cp_dep') || ''; } catch (e) { return ''; } }
   function guardarDep(d) { estado.dep = d || ''; try { localStorage.setItem('cp_dep', estado.dep); } catch (e) {} }
   function nomeDep() { return estado.dep || 'Todos os departamentos'; }
-  function opcoesDep(lista, atual) {
-    return '<option value=""' + (!atual ? ' selected' : '') + '>Todos os departamentos</option>' +
+  function opcoesDep(lista, atual, todos) {
+    return (todos ? '<option value=""' + (!atual ? ' selected' : '') + '>Todos os departamentos</option>'
+                  : (!atual ? '<option value="" selected disabled>Escolha o departamento…</option>' : '')) +
       (lista || []).map(function (x) { return '<option value="' + esc(x) + '"' + (x === atual ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('');
   }
   function chamar(fn) {
@@ -135,7 +136,11 @@
       if (ctx.linkPlanilha) $('mPlanilha').href = ctx.linkPlanilha;
       $('usuario').hidden = false;
       if (estado.dep && (ctx.departamentos || []).indexOf(estado.dep) === -1) guardarDep('');
-      $('depSel').innerHTML = opcoesDep(ctx.departamentos, estado.dep);
+      // Sem "Todos os departamentos": quem entrou sem escolher fica no próprio setor (ou no primeiro da lista)
+      if (!estado.dep && !ctx.todosDepartamentos && (ctx.departamentos || []).length) {
+        guardarDep(ctx.departamentos.indexOf(ctx.meuSetor) > -1 ? ctx.meuSetor : ctx.departamentos[0]);
+      }
+      $('depSel').innerHTML = opcoesDep(ctx.departamentos, estado.dep, ctx.todosDepartamentos);
       $('depTopo').hidden = !(ctx.departamentos || []).length;
       $('btnChamado').hidden = ctx.abas.indexOf('meuschamados') === -1;
       if (ctx.simulacao) {
@@ -193,13 +198,20 @@
       '<button class="btn largo" id="lEntrar" type="submit">Entrar</button></form>' +
       '<button class="link" id="lEsqueci" type="button">Primeiro acesso ou esqueci a senha</button></div>';
     $('lEmail').focus();
-    chamar('appDepartamentos').then(function (lista) {
-      if ($('lDep')) $('lDep').innerHTML = opcoesDep(lista, lista.indexOf(lerDep()) > -1 ? lerDep() : '');
-    }).catch(function () { if ($('lDep')) $('lDep').innerHTML = opcoesDep([], ''); });
+    chamar('appDepartamentos').then(function (r) {
+      const lista = r.lista || [];
+      if ($('lDep')) $('lDep').innerHTML = opcoesDep(lista, lista.indexOf(lerDep()) > -1 ? lerDep() : '', r.todos || !lista.length);
+    }).catch(function () { if ($('lDep')) $('lDep').innerHTML = opcoesDep([], '', true); });
     $('fLogin').onsubmit = function (ev) {
       ev.preventDefault();
       const b = $('lEntrar'); b.disabled = true; b.textContent = 'Entrando…';
       const lembrar = $('lLembrar').checked;
+      if ($('lDep').querySelector('option[disabled]') && !$('lDep').value) {
+        b.disabled = false; b.textContent = 'Entrar';
+        aviso('Escolha o departamento.', true); $('lDep').classList.add('campo-erro'); $('lDep').focus();
+        setTimeout(function () { $('lDep').classList.remove('campo-erro'); }, 2500);
+        return;
+      }
       chamar('appLogin', $('lEmail').value, $('lSenha').value, lembrar, $('lDep').value).then(function (r) {
         guardarDep(r.dep);
         guardarToken(r.token, lembrar);
