@@ -1242,10 +1242,10 @@
     const h = '<div class="info">Registre quando você vai estar fora por um <b>compromisso particular</b> (consulta, banco, assunto pessoal). ' +
       'Não precisa dizer o motivo. Todos veem no calendário que você estará <b>ausente</b>, a sua <b>Google Agenda fica bloqueada</b> nesse horário para ninguém marcar reunião, ' +
       'e a sua chefia e o DP recebem um aviso. Não precisa aprovação.</div>' +
-      '<div class="grade"><div><label>Dia *</label><input type="date" id="cpData" min="' + hoje + '" value="' + hoje + '"></div>' +
-      '<div><label class="lembrar" style="margin-top:26px"><input type="checkbox" id="cpInteiro"> O dia inteiro</label></div>' +
+      '<div class="grade3"><div><label>Dia *</label><input type="date" id="cpData" min="' + hoje + '" value="' + hoje + '"></div>' +
       '<div><label>Das *</label><input type="time" id="cpIni" value="14:00"></div>' +
       '<div><label>Até *</label><input type="time" id="cpFim" value="16:00"></div></div>' +
+      '<label class="marcar"><input type="checkbox" id="cpInteiro"> O dia inteiro</label>' +
       '<div class="acoes"><button class="btn claro" id="cpCanc">Cancelar</button><button class="btn" id="cpSalvar">Registrar ausência</button></div>';
     abrirJanela('⏰ Compromisso particular', h);
     $('cpInteiro').onchange = function () { $('cpIni').disabled = $('cpFim').disabled = this.checked; };
