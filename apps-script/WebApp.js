@@ -164,6 +164,8 @@ function appContexto(simular) {
     ti: pode_(u, 'areaTI'),
     tisaude: pode_(u, 'areaTI'),
     tiferr: pode_(u, 'areaTI'),
+    // Mapa do sistema: por enquanto só o coordenador da TI (e-mail da TI em Configurações B20)
+    timapa: ehSuporte_(u.perfilReal) && !u.simulando && u.email === String(lerConfig_().emailManutencao || '').trim().toLowerCase(),
     painel: pode_(u, 'painel') && !tecnico,
     meupainel: u.equipe,
     minhas: u.equipe,
@@ -176,7 +178,7 @@ function appContexto(simular) {
     pedidos: u.equipe && emailValido_(u.emailPedidos) && !tecnico,
     acessos: pode_(u, 'acessos')
   };
-  const ordem = ['painel', 'chamados', 'meupainel', 'minhas', 'distribuidas', 'calendario', 'aprovacoes', 'contratos', 'rh', 'pedidosrh', 'meuschamados', 'pedidos', 'ti', 'tisaude', 'tiferr', 'acessos'];
+  const ordem = ['painel', 'chamados', 'meupainel', 'minhas', 'distribuidas', 'calendario', 'aprovacoes', 'contratos', 'rh', 'pedidosrh', 'meuschamados', 'pedidos', 'ti', 'tisaude', 'tiferr', 'timapa', 'acessos'];
   const abas = ordem.filter(function (a) { return tem[a]; });
   const ehManut = ehSuporte_(u.perfilReal);
   return {

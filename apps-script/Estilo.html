@@ -59,6 +59,23 @@
   .parte { padding: 8px 10px; border-left: 3px solid var(--amarelo); background: #fffaf0; border-radius: 6px; cursor: pointer; font-size: 14px; }
   .parte.feita { border-left-color: var(--verde); background: #effaf1; }
   .parte-form { border-top: 1px solid #eceff3; padding-top: 10px; margin-top: 10px; }
+  .mapa-indice { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+  .fluxo-sec { background: #fff; border: 1px solid #e3e7ee; border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; scroll-margin-top: 12px; }
+  .fluxo-sec h3 { margin: 0 0 10px; }
+  .fluxo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .fluxo-seta { color: var(--cinza); font-size: 20px; }
+  .passo { display: flex; align-items: center; gap: 8px; }
+  .fontes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 190px)); gap: 6px; flex: 1 1 520px; max-width: 820px; }
+  .fontes .no { max-width: none; }
+  .no { min-width: 120px; max-width: 190px; min-height: 54px; padding: 8px 10px; border-radius: 8px; font-size: 13px; display: flex; align-items: center; justify-content: center; text-align: center; border: 2px solid transparent; }
+  .no.pessoa { background: #e3effc; border-color: #257de0; }
+  .no.sistema { background: #f1f3f6; border-color: #9c9c9c; }
+  .no.email { background: #fdeadf; border-color: #f47230; }
+  .no.planilha { background: #e6f6e8; border-color: #0aac23; }
+  .no.decisao { background: #fff6dc; border-color: #fbb315; border-style: dashed; font-weight: bold; }
+  .fluxo-nota { margin-top: 8px; }
+  .legenda i.leg-pessoa { background: #257de0; } .legenda i.leg-sistema { background: #9c9c9c; } .legenda i.leg-email { background: #f47230; }
+  .legenda i.leg-planilha { background: #0aac23; } .legenda i.leg-decisao { background: #fbb315; }
   .campo-erro { border-color: var(--vermelho) !important; box-shadow: 0 0 0 3px rgba(220,60,61,.2); }
   .simular select:disabled { background: #f3f3f3; color: #999; }
   .ferramentas { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 10px; margin-top: 12px; }

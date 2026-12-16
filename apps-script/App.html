@@ -373,7 +373,7 @@
     });
   }
 
-  const NOMES_ABAS = { aprovacoes: 'Aprovações', pedidosrh: 'Pedidos ao DP', chamados: 'Chamados', meuschamados: 'Meus chamados', ti: 'Usuários e senhas', tisaude: 'Saúde e capacidade', tiferr: 'Ferramentas', meupainel: 'Meu painel', minhas: 'Minhas demandas', distribuidas: 'Distribuídas por mim', painel: 'Painel do coordenador', calendario: 'Calendário', contratos: 'Contratos e certidões',
+  const NOMES_ABAS = { aprovacoes: 'Aprovações', pedidosrh: 'Pedidos ao DP', chamados: 'Chamados', meuschamados: 'Meus chamados', ti: 'Usuários e senhas', tisaude: 'Saúde e capacidade', tiferr: 'Ferramentas', timapa: 'Mapa do sistema', meupainel: 'Meu painel', minhas: 'Minhas demandas', distribuidas: 'Distribuídas por mim', painel: 'Painel do coordenador', calendario: 'Calendário', contratos: 'Contratos e certidões',
     rh: 'DP', pedidos: 'Meus pedidos ao DP', acessos: 'Acessos' };
 
   /** Para quem vê tudo (Coordenador e TI), as abas ficam agrupadas em menus ("cascata"). */
@@ -383,12 +383,12 @@
     { nome: 'Chamados', abas: ['chamados', 'meuschamados'] },
     { nome: 'Contratos e certidões', abas: ['contratos'] },
     { nome: 'Pessoas', abas: ['aprovacoes', 'rh', 'pedidosrh'] },
-    { nome: 'Área de TI', abas: ['ti', 'tisaude', 'tiferr', 'acessos'] },
+    { nome: 'Área de TI', abas: ['ti', 'tisaude', 'tiferr', 'timapa', 'acessos'] },
     { nome: 'Administração', abas: ['acessos'] }
   ];
   const NOMES_NO_MENU = { painel: 'Painel do coordenador', meupainel: 'Meu painel', minhas: 'Minhas demandas', distribuidas: 'Distribuídas por mim', calendario: 'Calendário',
     chamados: 'Painel de chamados', meuschamados: 'Meus chamados', rh: 'Departamento Pessoal (DP): colaboradores e férias', pedidosrh: 'Pedidos ao DP', aprovacoes: 'Aprovações de férias e afastamentos', pedidos: 'Meus pedidos ao DP',
-    acessos: 'Acessos', ti: 'Usuários e senhas', tisaude: 'Saúde e capacidade', tiferr: 'Ferramentas' };
+    acessos: 'Acessos', ti: 'Usuários e senhas', tisaude: 'Saúde e capacidade', tiferr: 'Ferramentas', timapa: 'Mapa do sistema' };
 
   function usaCascata() { const p = estado.ctx.usuario.perfil; return p === 'Coordenador' || p === 'TI'; }
   function contadorDe(a) {
@@ -472,6 +472,7 @@
     let p;
     if (aba === 'minhas') p = chamar('appMinhasDemandas', S());
     else if (aba === 'distribuidas') p = chamar('appDistribuidas', S());
+    else if (aba === 'timapa') p = Promise.resolve({});
     else if (aba === 'meupainel') p = chamar('appMeuPainel', S(), estado.anoMeu);
     else if (aba === 'chamados') p = chamar('appPainelChamados', S(), estado.anoChamados);
     else if (aba === 'meuschamados') p = chamar('appMeusChamados', S());
@@ -491,7 +492,7 @@
     p.then(function (d) {
       if (aba !== estado.aba) return;
       estado.dados[aba] = d;
-      ({ chamados: telaChamados, meuschamados: telaMeusChamados, ti: telaTI, tisaude: telaTISaude, tiferr: telaTIFerramentas, meupainel: telaMeuPainel, minhas: telaMinhas, distribuidas: telaDistribuidas, painel: telaPainel, calendario: telaCalendario, rh: telaRH, pedidos: telaPedidos,
+      ({ chamados: telaChamados, meuschamados: telaMeusChamados, ti: telaTI, tisaude: telaTISaude, tiferr: telaTIFerramentas, meupainel: telaMeuPainel, minhas: telaMinhas, distribuidas: telaDistribuidas, timapa: telaMapa, painel: telaPainel, calendario: telaCalendario, rh: telaRH, pedidos: telaPedidos,
          contratos: telaContratos, pedidosrh: telaPedidosRH, aprovacoes: telaAprovacoes, acessos: telaAcessos })[aba](d);
     }).catch(function (e) {
       $('conteudo').innerHTML = '<div class="vazio">' + esc(msgErro(e)) + '</div>';
@@ -1436,6 +1437,66 @@
         fecharJanela(); aviso(r.criadas + (r.criadas === 1 ? ' parte distribuída.' : ' partes distribuídas.') + ' Cada pessoa recebeu um e-mail.'); carregarAba();
       }).catch(function (e) { $('dvSalvar').disabled = false; aviso(msgErro(e), true); });
     };
+  }
+
+  /* ---------- Mapa do sistema (fluxograma, só coordenador da TI) ---------- */
+  const MAPA = [
+    { t: '1. Entrada no site', d: 'Quem entra e o que cada perfil vê.', passos: [
+      ['u', 'Pessoa abre o link do app'], ['u', 'E-mail + senha + departamento'],
+      ['?', 'Senha certa e acesso Ativo na Equipe?'], ['s', 'Sessão de 6 h (ou 30 dias com "manter conectado")'],
+      ['s', 'Menu conforme o perfil: Colaborador · DP · Coordenador · TI'] ],
+      nota: 'Primeiro acesso: o coordenador ativa em Acessos → e-mail com link para criar a senha (48 h). 5 senhas erradas = bloqueio de 15 min.' },
+    { t: '2. Demandas: de onde vêm', d: 'Tudo vira uma linha na aba Prazos.', passos: [
+      ['e', 'E-mail com o marcador "Prazos"'], ['u', '+ Nova demanda no app'], ['u', 'Formulários do Google'],
+      ['s', 'Tarefas recorrentes'], ['s', 'Prazos automáticos: pessoal, contratos e certidões'], ['p', 'Aba Prazos'] ], fontes: true,
+      nota: 'A rotina diária importa e-mails e gera os prazos automáticos.' },
+    { t: '3. Distribuição pela hierarquia', d: 'Cadeia pela coluna "Gestor imediato" da aba Pessoas.', passos: [
+      ['u', 'Rennan (chefe geral) distribui'], ['u', 'Coordenadora (ex.: Maria, DP) recebe'],
+      ['?', 'Faz ela mesma, repassa ou divide em partes?'], ['u', 'Equipe recebe em Minhas demandas + e-mail'],
+      ['u', 'Responsável conclui'], ['e', 'Quem distribuiu é avisado (partes: progresso "2 de 3")'] ],
+      nota: 'Cada passagem fica na aba Distribuição e aparece em "Distribuídas por mim". Só se passa para a própria equipe; TI e chefe geral passam para qualquer um.' },
+    { t: '4. Alertas de prazo', d: 'Rotina diária às 7 h.', passos: [
+      ['s', 'Confere os prazos abertos'], ['?', 'Vence em até 3 dias ou atrasou?'], ['e', 'Alerta ao responsável (cópia ao coordenador)'],
+      ['?', 'Falta 1 dia e não concluiu?'], ['e', 'Escala ao coordenador'], ['e', 'Resumo diário ao coordenador (B2)'] ],
+      nota: 'Os dias de antecedência e a escala ficam em Configurações.' },
+    { t: '5. Férias e afastamentos', d: 'Meus pedidos ao DP.', passos: [
+      ['u', 'Colaborador pede férias'], ['?', 'Chefia imediata aceita?'], ['p', 'Aba Afastamentos + calendário'],
+      ['s', 'Pedido automático ao DP (aviso, recibo, pagamento)'], ['e', 'E-mail "agendado" ao colaborador, chefia e DP'] ],
+      nota: 'Afastamento (atestado, licença): vai direto ao DP, que confirma ou recusa. Recusa exige motivo.' },
+    { t: '6. Compromisso particular', d: 'No Calendário (⏰).', passos: [
+      ['u', 'Pessoa informa dia e horário'], ['p', 'Aba Compromissos'], ['s', 'Calendário mostra "Ausente" para todos'],
+      ['e', 'Convite .ics bloqueia a Google Agenda'], ['e', 'Aviso à chefia e ao DP (sem aprovação)'] ],
+      nota: 'Cancelar libera o horário e manda o cancelamento do convite.' },
+    { t: '7. Chamados', d: 'Botão 🛠 Abrir chamado.', passos: [
+      ['u', 'Alguém abre um chamado (TI ou Coordenação)'], ['e', 'Atendentes da área são avisados'], ['u', 'Atendente assume'],
+      ['u', 'Resolve e conclui'], ['e', 'Quem abriu recebe o aviso'] ],
+      nota: 'Prazo pela prioridade: Alta 1, Média 3, Baixa 5 dias úteis.' },
+    { t: '8. Automação e manutenção', d: 'Gatilhos instalados na planilha.', passos: [
+      ['s', 'Rotina diária: e-mails, prazos, alertas, aniversários'], ['s', 'Segunda: cópia de segurança'],
+      ['s', 'Todo mês: relatório'], ['s', 'A partir de 10/jan: arquivamento anual'], ['e', 'Problemas → e-mail para a TI (B20)'] ],
+      nota: 'Área de TI → Saúde e capacidade mostra o último funcionamento e o espaço usado.' },
+    { t: '9. Publicação de mudanças', d: 'Como uma alteração chega ao site.', passos: [
+      ['s', 'Alteração no código (GitHub rafaelvp97/RH)'], ['s', 'GitHub Actions'], ['s', 'clasp envia para o Apps Script'],
+      ['s', 'Nova versão do app publicada'], ['u', 'Recarregar a página'] ],
+      nota: 'Senhas e credenciais nunca vão para o GitHub.' }
+  ];
+  function telaMapa() {
+    const tipo = { u: ['pessoa', 'Pessoa'], s: ['sistema', 'Sistema'], e: ['email', 'E-mail'], p: ['planilha', 'Planilha'], '?': ['decisao', 'Decisão'] };
+    let h = '<div class="barra"><h1>Mapa do sistema</h1><span class="dica">Visível só para o coordenador da TI</span></div>' +
+      '<div class="legenda" style="margin-bottom:12px">' + ['u', 's', 'e', 'p', '?'].map(function (k) {
+        return '<span><i class="leg-' + tipo[k][0] + '"></i>' + tipo[k][1] + '</span>'; }).join('') + '</div>';
+    h += '<div class="mapa-indice">' + MAPA.map(function (f, i) { return '<button class="btn claro fino" data-ir-mapa="' + i + '">' + esc(f.t) + '</button>'; }).join('') + '</div>';
+    h += MAPA.map(function (f, i) {
+      const no = function (p) { return '<div class="no ' + tipo[p[0]][0] + '"><span>' + esc(p[1]) + '</span></div>'; };
+      const corpo = f.fontes
+        ? '<div class="fontes">' + f.passos.slice(0, -1).map(no).join('') + '</div><span class="fluxo-seta" aria-hidden="true">→</span>' + no(f.passos[f.passos.length - 1])
+        : f.passos.map(function (p, j) { return '<span class="passo">' + (j ? '<span class="fluxo-seta" aria-hidden="true">→</span>' : '') + no(p) + '</span>'; }).join('');
+      return '<section class="fluxo-sec" id="mapa' + i + '"><h3>' + esc(f.t) + ' <span class="dica">' + esc(f.d) + '</span></h3><div class="fluxo">' + corpo + '</div>' + (f.nota ? '<div class="dica fluxo-nota">' + esc(f.nota) + '</div>' : '') + '</section>';
+    }).join('');
+    $('conteudo').innerHTML = h;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ir-mapa]'), function (b) {
+      b.onclick = function () { $('mapa' + b.getAttribute('data-ir-mapa')).scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    });
   }
 
   /* ---------- Distribuídas por mim ---------- */
