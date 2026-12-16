@@ -51,7 +51,7 @@ function appDetalhes(simular, linha, tarefaConferida) {
   const aba = planilha_().getSheetByName(ABA_PRAZOS);
   const it = carregarDemanda_(aba, linha, tarefaConferida);
   if (!podeVer_(u, it)) throw new Error('Esta demanda não está no seu nome.');
-  return { item: publico_(it, u), linhaTempo: lerLinhaTempo_(it.ref) };
+  return { item: publico_(it, u), linhaTempo: lerLinhaTempo_(it.ref), distribuicao: infoDistribuicao_(u, it) };
 }
 
 function appComentar(simular, linha, tarefaConferida, texto) {

@@ -140,3 +140,22 @@ Se a empresa usa Google Workspace com bloqueio de apps de terceiros, o administr
 ## Departamentos oficiais
 
 O login mostra, nesta ordem: **Departamento Pessoal (DP)**, **TI**, **Coordenadores** e **Colaboradores** (coluna Setor de Equipe e Pessoas; a coluna Setor da Equipe tem a lista). Licitações e Contratos fazem parte do DP (o cargo continua dizendo "Analista de licitações" etc.). O antigo perfil "RH" agora se chama **DP**; valores antigos "RH" na planilha são lidos como DP.
+
+## Distribuição de demandas pela hierarquia
+
+A cadeia de comando vem da coluna **Gestor imediato** da aba Pessoas:
+
+- **Rennan** é o chefe geral (e-mail em Configurações B2) e passa demandas para qualquer pessoa.
+- **Maria Silva** coordena o DP. Ela passa demandas para a equipe do DP: quem tem ela como gestora imediata, e os subordinados dessas pessoas.
+- **Rafael** é o chefe da TI. A TI pode passar demandas para qualquer pessoa, porque cuida do suporte.
+- **Quem não tem subordinados** registra demandas só para si. Para pedir algo a outra pessoa, fala com a sua chefia.
+
+O que dá para fazer:
+
+- **Distribuir:** em "+ Nova demanda", o campo Responsável lista só você e a sua equipe. Quem recebe vê a demanda em Minhas demandas e recebe um e-mail.
+- **Repassar:** abra a demanda e troque o responsável (para alguém da sua equipe). O caminho fica registrado, por exemplo "Rennan → Maria Silva → Ana Souza".
+- **Dividir em partes:** abra a demanda e clique em "✂ Dividir em partes para a equipe". Cada parte vira uma demanda ligada à principal. A demanda principal mostra o progresso ("1 de 2") e, quando todas as partes ficam prontas, avisa para concluir a principal.
+- **Distribuídas por mim** (no menu Demandas): mostra tudo o que você passou adiante, com quem está agora, os prazos, os atrasos e as partes, mesmo depois de repassado.
+- **Avisos:** quando algo é concluído, quem distribuiu recebe um e-mail. Numa parte, a pessoa responsável pela demanda principal recebe um e-mail só, com o progresso.
+
+Os registros ficam na aba **Distribuição**, que é criada sozinha.

@@ -145,7 +145,7 @@ function podeGerir_(u, it) {
   return pode_(u, 'editarQualquerPrazo') || (u.perfil === 'DP' && it.tipo === TIPO_PESSOAL) || (ehChamado_(it) && atendeArea_(u, areaDoChamado_(it)));
 }
 /** Pode ver a demanda, comentar e anexar. */
-function podeVer_(u, it) { return podeGerir_(u, it) || ehDono_(u, it) || ehMeuPedido_(u, it) || ehMeuChamado_(u, it); }
+function podeVer_(u, it) { return podeGerir_(u, it) || ehDono_(u, it) || ehMeuPedido_(u, it) || ehMeuChamado_(u, it) || estaNaCadeia_(u, it); }
 /** Pode mudar status e observações. */
 function podeEditar_(u, it) { return podeGerir_(u, it) || ehDono_(u, it); }
 
@@ -167,6 +167,7 @@ function appContexto(simular) {
     painel: pode_(u, 'painel') && !tecnico,
     meupainel: u.equipe,
     minhas: u.equipe,
+    distribuidas: u.equipe && atribuiveis_(u).length > 1,
     calendario: u.equipe || pode_(u, 'painel') || pode_(u, 'rh'),
     contratos: pode_(u, 'contratos') && !tecnico,
     rh: pode_(u, 'rh') && !tecnico,
@@ -175,7 +176,7 @@ function appContexto(simular) {
     pedidos: u.equipe && emailValido_(u.emailPedidos) && !tecnico,
     acessos: pode_(u, 'acessos')
   };
-  const ordem = ['painel', 'chamados', 'meupainel', 'minhas', 'calendario', 'aprovacoes', 'contratos', 'rh', 'pedidosrh', 'meuschamados', 'pedidos', 'ti', 'tisaude', 'tiferr', 'acessos'];
+  const ordem = ['painel', 'chamados', 'meupainel', 'minhas', 'distribuidas', 'calendario', 'aprovacoes', 'contratos', 'rh', 'pedidosrh', 'meuschamados', 'pedidos', 'ti', 'tisaude', 'tiferr', 'acessos'];
   const abas = ordem.filter(function (a) { return tem[a]; });
   const ehManut = ehSuporte_(u.perfilReal);
   return {
@@ -198,6 +199,7 @@ function appContexto(simular) {
     listas: {
       tipos: TIPOS_DEMANDA, status: STATUS_APP, prioridades: PRIORIDADES_APP,
       responsaveis: lerEquipeApp_().map(function (p) { return p.nome; }),
+      atribuiveis: atribuiveis_(u),
       vinculos: VINCULOS_APP, tiposAfastamento: TIPOS_AFAST_APP,
       tiposPedido: lerTiposPedido_().map(function (t) { return { tipo: t.tipo, explicacao: t.explicacao, dias: t.dias }; })
     },
@@ -256,6 +258,7 @@ function publico_(it, u) {
   Object.keys(it).forEach(function (k) { if (k !== 'ref') c[k] = it[k]; });
   c.podeEditar = podeEditar_(u, it);
   c.podeGerir = podeGerir_(u, it);
+  c.podeRepassar = podeRepassar_(u, it);
   c.ehPedido = it.ref.indexOf('PD|') === 0;
   c.ehChamado = ehChamado_(it);
   if (c.ehChamado) c.area = areaDoChamado_(it);
@@ -475,11 +478,14 @@ function appAtualizarDemanda(simular, linha, tarefaConferida, mudancas) {
     const m = mudancas || {};
     if (m.prioridade === '') delete m.prioridade;
     const mudou = [];
+    let concluiuAgora = false;
 
     const querMudarGestao = (m.prazo !== undefined && m.prazo !== atual.prazo) ||
-      (m.responsavel !== undefined && m.responsavel !== atual.responsavel) ||
       (m.prioridade !== undefined && m.prioridade !== atual.prioridade);
-    if (querMudarGestao && !geral) throw new Error('Só o coordenador pode mudar prazo, responsável ou prioridade.');
+    if (querMudarGestao && !geral) throw new Error('Só o coordenador pode mudar prazo ou prioridade.');
+    const trocaResp = m.responsavel !== undefined && m.responsavel !== atual.responsavel;
+    if (trocaResp && !podeRepassar_(u, atual)) throw new Error('Só quem coordena pode passar esta demanda para outra pessoa.');
+    if (trocaResp && !podeAtribuirPara_(u, m.responsavel, atual)) throw new Error('Você só pode passar demandas para a sua equipe.');
 
     if (m.status !== undefined && m.status !== atual.status) {
       if (STATUS_APP.indexOf(m.status) === -1) throw new Error('Status inválido.');
@@ -493,6 +499,7 @@ function appAtualizarDemanda(simular, linha, tarefaConferida, mudancas) {
           : 'Seu chamado foi cancelado por ' + (u.nome || u.email) + '. Veja o motivo nos comentários.');
       }
       if (!concluido && atual.concluido) aba.getRange(linha, COL.CONCLUIDO).clearContent();
+      if (concluido) concluiuAgora = true;
     }
     if (m.obs !== undefined && String(m.obs).trim() !== atual.obs && (String(m.obs).trim() || atual.obs)) {
       const nova = String(m.obs).trim();
@@ -518,6 +525,8 @@ function appAtualizarDemanda(simular, linha, tarefaConferida, mudancas) {
       if (m.responsavel && nomes.indexOf(m.responsavel) === -1) throw new Error('Responsável precisa estar na aba Equipe.');
       aba.getRange(linha, COL.RESPONSAVEL).setValue(m.responsavel);
       historicoApp_('Prazos', onde, 'Responsável', atual.responsavel, m.responsavel, u);
+      if (!atual.ref) { atual.ref = 'ID|' + Utilities.getUuid(); aba.getRange(linha, COL.REFERENCIA).setValue(atual.ref); }
+      if (m.responsavel) registrarDistribuicao_(atual.ref, u.nome || u.email, m.responsavel, 'Repassada', '', atual.tarefa);
       mudou.push('Responsável: ' + (atual.responsavel || 'ninguém') + ' → ' + (m.responsavel || 'ninguém'));
       if (m.responsavel) avisarNovaDemanda_(m.responsavel, {
         tipo: atual.tipo || '-', processo: atual.processo || '-', assunto: atual.tarefa,
@@ -525,6 +534,7 @@ function appAtualizarDemanda(simular, linha, tarefaConferida, mudancas) {
     }
     if (mudou.length) registrarLinhaTempo_(atual, u, 'Alteração', mudou.join(' · '));
     SpreadsheetApp.flush();
+    if (concluiuAgora) executar_('Avisar quem distribuiu', function () { avisarConclusaoNaCadeia_(atual, u); });
     return publico_(itemApp_(aba.getRange(linha, 1, 1, TOTAL_COLUNAS).getValues()[0], linha), u);
   } finally {
     trava.releaseLock();
@@ -538,6 +548,22 @@ function appNovaDemanda(simular, dados) {
   const u = usuarioApp_(simular);
   if (!(u.equipe || pode_(u, 'painel') || pode_(u, 'rh'))) throw new Error('Seu perfil não registra demandas.');
   const d = dados || {};
+  const resp = String(d.responsavel || '').trim();
+  if (resp && !podeAtribuirPara_(u, resp)) throw new Error('Você só pode passar demandas para você mesmo ou para a sua equipe.');
+  const trava = LockService.getDocumentLock();
+  trava.waitLock(20000);
+  try {
+    return criarDemanda_(u, d, null);
+  } finally {
+    trava.releaseLock();
+  }
+}
+
+/**
+ * Grava uma demanda nova (quem chama segura a trava). `mae`: a demanda da qual esta é uma parte.
+ * Se o responsável for outra pessoa, fica registrado quem distribuiu (aba Distribuição) e ela recebe e-mail.
+ */
+function criarDemanda_(u, d, mae) {
   const tarefa = String(d.tarefa || '').trim();
   if (!tarefa) throw new Error('Descreva o que precisa ser feito.');
   const tipo = TIPOS_DEMANDA.indexOf(d.tipo) > -1 ? d.tipo : 'Demanda interna';
@@ -547,33 +573,30 @@ function appNovaDemanda(simular, dados) {
   const prazo = /^\d{4}-\d{2}-\d{2}$/.test(String(d.prazo || '')) ? d.prazo : '';
   const prioridade = PRIORIDADES_APP.indexOf(d.prioridade) > -1 ? d.prioridade : 'Média';
 
-  const trava = LockService.getDocumentLock();
-  trava.waitLock(20000);
-  try {
-    const aba = planilha_().getSheetByName(ABA_PRAZOS);
-    const linha = proximaLinhaVazia_(aba);
-    const ref = 'AP|' + Utilities.getUuid();
-    aba.getRange(linha, COL.TIPO, 1, 5).setValues([[tipo, String(d.processo || '-').trim() || '-',
-      String(d.orgao || '-').trim() || '-', tarefa, resp]]);
-    if (prazo) aba.getRange(linha, COL.PRAZO).setValue(prazo);
-    const obs = ('Registrado por ' + (u.nome || u.email) + ' pelo app.' + (prazo ? '' : ' Prazo a definir.') +
-      (d.obs ? ' ' + String(d.obs).trim() : '')).trim();
-    aba.getRange(linha, COL.STATUS, 1, 5).setValues([[
-      'Pendente', prioridade, obs, (resp && prazo) ? '' : 'Novo: aguardando resumo', 'App web'
-    ]]);
-    aba.getRange(linha, COL.RECEBIDO).setValue(chaveData_(new Date()));
-    aba.getRange(linha, COL.REFERENCIA).setValue(ref);
-    historicoApp_('Prazos', 'Linha ' + linha + ' - ' + tarefa.slice(0, 60), 'Nova demanda', '', tarefa, u);
-    registrarLinhaTempo_({ ref: ref, tarefa: tarefa }, u, 'Alteração', 'Demanda registrada pelo app');
-    SpreadsheetApp.flush();
-    if (resp && resp.toLowerCase() !== String(u.nome).toLowerCase()) {
-      avisarNovaDemanda_(resp, { tipo: tipo, processo: String(d.processo || '-'), assunto: tarefa,
-        prazo: prazo ? formatar_(dataDeTexto_(prazo)) : 'a definir', ref: ref });
-    }
-    return { linha: linha };
-  } finally {
-    trava.releaseLock();
+  const aba = planilha_().getSheetByName(ABA_PRAZOS);
+  const linha = proximaLinhaVazia_(aba);
+  const ref = 'AP|' + Utilities.getUuid();
+  aba.getRange(linha, COL.TIPO, 1, 5).setValues([[tipo, String(d.processo || '-').trim() || '-',
+    String(d.orgao || '-').trim() || '-', tarefa, resp]]);
+  if (prazo) aba.getRange(linha, COL.PRAZO).setValue(prazo);
+  const obs = ((mae ? 'Parte de: ' + String(mae.tarefa).slice(0, 120) + '. ' : '') +
+    'Registrado por ' + (u.nome || u.email) + ' pelo app.' + (prazo ? '' : ' Prazo a definir.') +
+    (d.obs ? ' ' + String(d.obs).trim() : '')).trim();
+  aba.getRange(linha, COL.STATUS, 1, 5).setValues([[
+    'Pendente', prioridade, obs, (resp && prazo) ? '' : 'Novo: aguardando resumo', 'App web'
+  ]]);
+  aba.getRange(linha, COL.RECEBIDO).setValue(chaveData_(new Date()));
+  aba.getRange(linha, COL.REFERENCIA).setValue(ref);
+  historicoApp_('Prazos', 'Linha ' + linha + ' - ' + tarefa.slice(0, 60), 'Nova demanda', '', tarefa, u);
+  registrarLinhaTempo_({ ref: ref, tarefa: tarefa }, u, 'Alteração', mae ? 'Parte criada a partir de: ' + mae.tarefa : 'Demanda registrada pelo app');
+  const outro = resp && resp.toLowerCase() !== String(u.nome).toLowerCase();
+  if (outro || mae) registrarDistribuicao_(ref, u.nome || u.email, resp, mae ? 'Parte' : 'Distribuída', mae ? mae.ref : '', tarefa);
+  SpreadsheetApp.flush();
+  if (outro) {
+    avisarNovaDemanda_(resp, { tipo: tipo, processo: String(d.processo || '-'), assunto: tarefa,
+      prazo: prazo ? formatar_(dataDeTexto_(prazo)) : 'a definir', ref: ref });
   }
+  return { linha: linha, ref: ref };
 }
 
 /* ================= DP ================= */
