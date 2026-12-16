@@ -1480,18 +1480,47 @@
       ['s', 'Nova versão do app publicada'], ['u', 'Recarregar a página'] ],
       nota: 'Senhas e credenciais nunca vão para o GitHub.' }
   ];
+  /** Fluxograma no mesmo desenho do Whiteboard "Mapa do sistema": caixas ligadas por setas, losangos nas decisões. */
+  const LINK_QUADRO_MAPA = 'https://claude.ai/artifact/8NdqTXhjrXgFCyrRt8oohN';
   function telaMapa() {
-    const tipo = { u: ['pessoa', 'Pessoa'], s: ['sistema', 'Sistema'], e: ['email', 'E-mail'], p: ['planilha', 'Planilha'], '?': ['decisao', 'Decisão'] };
-    let h = '<div class="barra"><h1>Mapa do sistema</h1><span class="dica">Visível só para o coordenador da TI</span></div>' +
-      '<div class="legenda" style="margin-bottom:12px">' + ['u', 's', 'e', 'p', '?'].map(function (k) {
-        return '<span><i class="leg-' + tipo[k][0] + '"></i>' + tipo[k][1] + '</span>'; }).join('') + '</div>';
+    const COR = { u: ['#dbe9fb', '#257de0'], s: ['#eef0f3', '#9c9c9c'], e: ['#fde4d5', '#f47230'], p: ['#ddf3e0', '#0aac23'], '?': ['#fff3cc', '#fbb315'] };
+    const LEG = [['u', 'Pessoa faz'], ['s', 'Sistema faz sozinho'], ['e', 'E-mail enviado'], ['p', 'Aba da planilha'], ['?', 'Decisão']];
+    const P = 270, W = 206, M = 14, CY = 85, VW = 1640, VH = 170;
+    const caixa = function (k, t, x) {
+      const c = COR[k];
+      if (k === '?') {
+        return '<polygon points="' + (x + W / 2) + ',' + (CY - 65) + ' ' + (x + W) + ',' + CY + ' ' + (x + W / 2) + ',' + (CY + 65) + ' ' + x + ',' + CY + '" fill="' + c[0] + '" stroke="' + c[1] + '" stroke-width="2"/>' +
+          '<foreignObject x="' + (x + 34) + '" y="' + (CY - 40) + '" width="' + (W - 68) + '" height="80"><div xmlns="http://www.w3.org/1999/xhtml" class="mapa-txt dec">' + esc(t) + '</div></foreignObject>';
+      }
+      return '<rect x="' + x + '" y="' + (CY - 48) + '" width="' + W + '" height="96" rx="12" fill="' + c[0] + '" stroke="' + c[1] + '" stroke-width="2"/>' +
+        '<foreignObject x="' + (x + 8) + '" y="' + (CY - 44) + '" width="' + (W - 16) + '" height="88"><div xmlns="http://www.w3.org/1999/xhtml" class="mapa-txt">' + esc(t) + '</div></foreignObject>';
+    };
+    const seta = function (x1, x2) { return '<line x1="' + x1 + '" y1="' + CY + '" x2="' + (x2 - 4) + '" y2="' + CY + '" stroke="#3b3b3b" stroke-width="2" marker-end="url(#ponta)"/>'; };
+    let h = '<div class="barra"><h1>Mapa do sistema</h1><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">' +
+      '<span class="dica">Visível só para o coordenador da TI</span><a class="btn claro fino" href="' + LINK_QUADRO_MAPA + '" target="_blank" rel="noopener">Abrir no Whiteboard ↗</a></div></div>';
+    h += '<p class="dica" style="margin-top:0">Como o site funciona, em 9 fluxos lidos da esquerda para a direita. As pessoas agem no app, o sistema grava nas abas da planilha e avisa por e-mail. Os losangos são os pontos onde alguém aprova ou o sistema confere uma regra.</p>';
+    h += '<div class="mapa-leg">' + LEG.map(function (l) {
+      return '<span class="' + (l[0] === '?' ? 'dec' : '') + '" style="background:' + COR[l[0]][0] + ';border-color:' + COR[l[0]][1] + '">' + esc(l[1]) + '</span>'; }).join('') + '</div>';
     h += '<div class="mapa-indice">' + MAPA.map(function (f, i) { return '<button class="btn claro fino" data-ir-mapa="' + i + '">' + esc(f.t) + '</button>'; }).join('') + '</div>';
     h += MAPA.map(function (f, i) {
-      const no = function (p) { return '<div class="no ' + tipo[p[0]][0] + '"><span>' + esc(p[1]) + '</span></div>'; };
-      const corpo = f.fontes
-        ? '<div class="fontes">' + f.passos.slice(0, -1).map(no).join('') + '</div><span class="fluxo-seta" aria-hidden="true">→</span>' + no(f.passos[f.passos.length - 1])
-        : f.passos.map(function (p, j) { return '<span class="passo">' + (j ? '<span class="fluxo-seta" aria-hidden="true">→</span>' : '') + no(p) + '</span>'; }).join('');
-      return '<section class="fluxo-sec" id="mapa' + i + '"><h3>' + esc(f.t) + ' <span class="dica">' + esc(f.d) + '</span></h3><div class="fluxo">' + corpo + '</div>' + (f.nota ? '<div class="dica fluxo-nota">' + esc(f.nota) + '</div>' : '') + '</section>';
+      let svg = '<svg class="mapa-svg" viewBox="0 0 ' + VW + ' ' + VH + '" role="img" aria-label="' + esc(f.t) + '"><defs><marker id="ponta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3b3b3b"/></marker></defs>';
+      const n = f.passos.length;
+      if (f.fontes) {
+        const fimFontes = M + (n - 2) * P + W;
+        svg += '<rect x="' + (M - 10) + '" y="' + (CY - 60) + '" width="' + (fimFontes - M + 20) + '" height="120" rx="14" fill="none" stroke="#3b3b3b" stroke-width="1.5"/>';
+        f.passos.slice(0, -1).forEach(function (p, j) { svg += caixa(p[0], p[1], M + j * P); });
+        const xP = M + (n - 1) * P + 20;
+        svg += seta(fimFontes + 10, xP) + caixa(f.passos[n - 1][0], f.passos[n - 1][1], xP);
+      } else {
+        f.passos.forEach(function (p, j) {
+          const x = M + j * P;
+          if (j) svg += seta(x - P + W, x);
+          svg += caixa(p[0], p[1], x);
+        });
+      }
+      svg += '</svg>';
+      return '<section class="fluxo-sec" id="mapa' + i + '"><h3>' + esc(f.t) + ' <span class="dica">' + esc(f.d) + '</span></h3>' +
+        '<div class="mapa-rolar">' + svg + '</div>' + (f.nota ? '<div class="dica fluxo-nota">' + esc(f.nota) + '</div>' : '') + '</section>';
     }).join('');
     $('conteudo').innerHTML = h;
     Array.prototype.forEach.call(document.querySelectorAll('[data-ir-mapa]'), function (b) {
