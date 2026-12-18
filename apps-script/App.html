@@ -531,7 +531,7 @@
     h += '<div class="barra" style="margin-top:24px"><h3 style="margin:0">Como estão os chamados</h3><label style="margin:0;display:flex;gap:8px;align-items:center">Ano ' +
       '<select id="anoChamados" style="width:auto">' + g.anos.map(function (a) { return '<option' + (a === g.ano ? ' selected' : '') + '>' + a + '</option>'; }).join('') + '</select></label></div>';
     h += '<div class="kpis">' + kpi(g.abertosAno, 'Abertos no ano') + kpi(g.resolvidosAno, 'Resolvidos no ano', 'verde') +
-      kpi(g.tempoMedio === null ? '–' : String(g.tempoMedio).replace('.', ',') + ' d', 'Tempo médio até resolver') +
+      kpi(g.tempoMedio === null ? '–' : String(g.tempoMedio).replace('.', ',') + (g.tempoMedio === 1 ? ' dia' : ' dias'), 'Tempo médio até resolver') +
       kpi(g.pctNoPrazo === null ? '–' : g.pctNoPrazo + '%', 'Resolvidos no prazo', 'verde') + '</div>';
     h += '<div class="graficos">' +
       '<div class="grafico inteiro"><h4>Chamados abertos x resolvidos por mês</h4><div class="area"><canvas id="gChMes"></canvas></div></div>' +
